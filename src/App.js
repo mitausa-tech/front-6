@@ -4,6 +4,10 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { de } from './i18n/de-AT';
 import SignIn from './pages/account/SignIn';
 import Placeholder from './pages/Placeholder';
+import Contact from './pages/public/Contact';
+import Home from './pages/public/Home';
+import LegalPage from './pages/public/LegalPage';
+import Services from './pages/public/Services';
 
 const page = (title) => <Placeholder title={title} />;
 const customer = (title) => <ProtectedRoute role="customer">{page(title)}</ProtectedRoute>;
@@ -14,12 +18,12 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={page('Startseite')} />
-        <Route path="/leistungen" element={page('Leistungen & Preise')} />
-        <Route path="/kontakt" element={page('Kontakt')} />
-        <Route path="/impressum" element={page('Impressum')} />
-        <Route path="/datenschutz" element={page('Datenschutz')} />
-        <Route path="/agb" element={page('AGB')} />
+        <Route path="/" element={<Home />} />
+        <Route path="/leistungen" element={<Services />} />
+        <Route path="/kontakt" element={<Contact />} />
+        <Route path="/impressum" element={<LegalPage slug="impressum" title="Impressum" />} />
+        <Route path="/datenschutz" element={<LegalPage slug="datenschutz" title="Datenschutz" />} />
+        <Route path="/agb" element={<LegalPage slug="agb" title="AGB" />} />
 
         <Route path="/registrieren" element={page('Registrieren')} />
         <Route path="/anmelden" element={<SignIn />} />

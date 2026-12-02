@@ -1,0 +1,47 @@
+import { de } from '../../i18n/de-AT';
+import { useAsync } from '../../hooks/useAsync';
+import { fetchPriceUnits, fetchServices } from '../../services/content';
+import { formatPrice } from '../../utils/format';
+
+export default function Services() {
+  const { data, error, loading } = useAsync(async () => {
+    const [services, units] = await Promise.all([fetchServices(), fetchPriceUnits()]);
+    return { services, units };
+  });
+
+  return (
+    <>
+      <h1>{de.services.title}</h1>
+      {loading && <p className="text-muted">{de.common.loading}</p>}
+      {error && (
+        <div className="alert alert-danger" role="alert">
+          {de.services.loadError}
+        </div>
+      )}
+      {data && (
+        <div className="row g-3">
+          {data.services.map((s) => {
+            const free = s.priceCents === 0;
+            const unit = [data.units[s.unitId], s.unitNote].filter(Boolean).join(', ');
+            return (
+              <div className="col-md-6" key={s.id}>
+                <div className="card h-100">
+                  <div className="card-body">
+                    <h2 className="h5 card-title">{s.title}</h2>
+                    <p className="fs-4 mb-1">
+                      {free ? de.services.free : formatPrice(s.priceCents)}
+                      {!free && unit && <small className="text-muted fs-6"> / {unit}</small>}
+                    </p>
+                    {free && s.unitNote && <p className="text-muted mb-1">{s.unitNote}</p>}
+                    {s.requiresMeetAndGreet && <p className="small text-muted mb-0">{de.services.needsMeetAndGreet}</p>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <p className="mt-4">{de.services.arrival}</p>
+    </>
+  );
+}

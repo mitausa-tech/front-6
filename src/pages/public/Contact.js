@@ -1,0 +1,65 @@
+import { useState } from 'react';
+import { de } from '../../i18n/de-AT';
+
+// Obrazac šalje na /api/contact (server.js i Resend dolaze u fazi 8; do tada je odgovor greška).
+export default function Contact() {
+  const [form, setForm] = useState({ name: '', email: '', message: '', website: '' });
+  const [status, setStatus] = useState('idle'); // idle | sending | sent | failed
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setStatus('sending');
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      setStatus(response.ok ? 'sent' : 'failed');
+    } catch {
+      setStatus('failed');
+    }
+  };
+
+  return (
+    <div className="row">
+      <div className="col-md-8 col-lg-6">
+        <h1>{de.contact.title}</h1>
+        <p>{de.contact.intro}</p>
+        {status === 'sent' ? (
+          <div className="alert alert-success" role="status">
+            {de.contact.sent}
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <div className="mb-3">
+              <label className="form-label" htmlFor="c-name">{de.contact.name}</label>
+              <input id="c-name" className="form-control" required maxLength={100} value={form.name} onChange={set('name')} />
+            </div>
+            <div className="mb-3">
+              <label className="form-label" htmlFor="c-email">{de.contact.email}</label>
+              <input id="c-email" type="email" className="form-control" required maxLength={200} value={form.email} onChange={set('email')} />
+            </div>
+            <div className="mb-3">
+              <label className="form-label" htmlFor="c-message">{de.contact.message}</label>
+              <textarea id="c-message" className="form-control" rows={6} required maxLength={2000} value={form.message} onChange={set('message')} />
+            </div>
+            {/* Honeypot: ljudi ga ne vide, botovi ga popunjavaju. */}
+            <div style={{ position: 'absolute', left: '-9999px' }} aria-hidden="true">
+              <input tabIndex={-1} autoComplete="off" value={form.website} onChange={set('website')} />
+            </div>
+            {status === 'failed' && (
+              <div className="alert alert-danger" role="alert">
+                {de.contact.failed}
+              </div>
+            )}
+            <button className="btn btn-primary" disabled={status === 'sending'}>
+              {status === 'sending' ? de.contact.submitting : de.contact.submit}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
