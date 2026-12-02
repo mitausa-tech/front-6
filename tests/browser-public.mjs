@@ -1,13 +1,10 @@
-import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\\/g, '/').replace(/\/$/, '');
 const EDGE = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const APP = 'http://localhost:3000';
-const PW = process.env.ADMIN_PW;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
 const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`); };
@@ -16,7 +13,7 @@ const profile = mkdtempSync(join(tmpdir(), 'edge-test-'));
 const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=9223', `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
 let targets;
 for (let i = 0; i < 40; i++) {
-  try { targets = await (await fetch('http://127.0.0.1:9223/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch {}
+  try { targets = await (await fetch('http://127.0.0.1:9223/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch { /* Edge još nije spreman: ponovi */ }
   await sleep(500);
 }
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
@@ -39,7 +36,7 @@ check('Leistungen: cijena "€ 18,00"', /€\s18,00/.test(t));
 check('Leistungen: sve cijene', /€\s35,00/.test(t) && /€\s45,00/.test(t) && /€\s20,00/.test(t) && /€\s30,00/.test(t));
 check('Leistungen: Kennenlernen kostenlos (ne € 0,00)', /kostenlos/.test(t) && !/€\s0,00/.test(t));
 check('Leistungen: ampersand dekodiran', /Kennenlernen & Verträglichkeitscheck/.test(t), '');
-check('Leistungen: 0,50 po km i bez PDV-a', /€ 0,50/.test(t.replace(/ /g,' ')) && !/MwSt|USt|Umsatzsteuer/i.test(t));
+check('Leistungen: 0,50 po km i bez PDV-a', /€ 0,50/.test(t.replace(/00a0/g,' ')) && !/MwSt|USt|Umsatzsteuer/i.test(t));
 check('Leistungen: redoslijed (Kennenlernen prvi)', t.indexOf('Kennenlernen') < t.indexOf('Gassi gehen') && t.indexOf('Gassi gehen') < t.indexOf('Tagesbetreuung'));
 await go('/'); await sleep(1500); t = await text();
 const age = new Date().getFullYear() - 2019;

@@ -19,6 +19,7 @@ function rateLimited(ip) {
   return recent.length > RATE.max;
 }
 
+// eslint-disable-next-line no-control-regex -- namjerno uklanja kontrolne znakove (osim tab i novog retka
 const clean = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max + 1) : '');
 const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

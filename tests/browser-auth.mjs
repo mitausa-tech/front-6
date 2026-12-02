@@ -17,7 +17,7 @@ const profile = mkdtempSync(join(tmpdir(), 'edge-test-'));
 const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=9226', `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
 let targets;
 for (let i = 0; i < 40; i++) {
-  try { targets = await (await fetch('http://127.0.0.1:9226/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch {}
+  try { targets = await (await fetch('http://127.0.0.1:9226/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch { /* Edge još nije spreman: ponovi */ }
   await sleep(500);
 }
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);

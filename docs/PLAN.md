@@ -61,7 +61,7 @@ Usluge se spremaju u bazu podataka, a ne izravno u kod. Tako vlasnik kasnije mo�
 | Pratnja veterinaru        | Oko € 25 po satu.                                                                                                 | € 30/posjet |
 
 > ✅ **Odlučeno (1.12.2026.):** cijene se prikazuju **bez napomene o PDV-u**, a usluga se nudi **privatno** (bez obrta, bez UID-broja). Napomena „inkl. 20 % MwSt.“ uklonjena je s `/leistungen`, a oznaka o PDV-u iz AGB-a (`/agb#preise`). Dolazak do 1 km je uključen u cijenu, popusta nema.
-> ⚠️ **Za odvjetnika i poreznog savjetnika:** smije li se plaćeno čuvanje pasa nuditi privatno, bez obrta, i kako se oporezuje privatni prihod (porez na dohodak, računi/potvrde, rok čuvanja). Vidi [`docs/pravna-pitanja.md`](pravna-pitanja.md).
+> ⚠️ **Za odvjetnika i poreznog savjetnika:** smije li se plaćeno čuvanje pasa nuditi privatno, bez obrta, i kako se oporezuje privatni prihod (porez na dohodak, računi/potvrde, rok čuvanja). Vidi [`docs/OBJAVA.md`](OBJAVA.md) (dio B).
 > ✅ **Odlučeno (2.12.2026.):** dolazak do 1 km (jedan smjer) je uključen. Za svaki dodatni kilometar udaljenosti naplaćuje se **€ 0,50 po prijeđenom kilometru, obračunato za povratni put (dakle € 1,00 po dodatnom kilometru udaljenosti)**. Iznos odgovara austrijskom službenom kilometru za osobni automobil (`amtliches Kilometergeld`, € 0,50/km); vlasnica ga smije promijeniti (zasad je u `src/i18n/de-AT.js`). Godina rođenja Mede: **2019.** potvrđena.
 
 ### Cijene i plaćanje
@@ -106,7 +106,7 @@ Cijene se **prikazuju na stranici**, a **plaća se osobno** (gotovinom ili banko
 | Datoteka u front-6                  | Što radi                                                       | Promjena za Dog Sitter                                                                                     |
 | ----------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `src/services/wordpress.js`         | Gradi URL-ove API-ja iz `VITE_WORDPRESS_URL`.             | `WP_CUSTOM_URL` pokazuje na naš namespace `dogsitter/v1` (umjesto `custom/v1`).                           |
-| `src/context/AuthContext.js`        | Sprema JWT i ime korisnika u `localStorage`.                   | Dodatno sprema `role` i `emailVerified`; `nadimak` preimenovati u `displayName` (imena u kodu na engleskom). |
+| `src/context/AuthContext.jsx`        | Sprema JWT i ime korisnika u `localStorage`.                   | Dodatno sprema `role` i `emailVerified`; `nadimak` preimenovati u `displayName` (imena u kodu na engleskom). |
 | `src/components/ProtectedRoute.js`  | Pušta na rutu samo prijavljene.                                | Dobiva prop `role` (`"customer"` ili `"owner"`).                                                           |
 | `src/pages/dashboard/Prijava.js`    | Prijava preko `/jwt-auth/v1/token`.                            | Postaje `SignIn.js`, tekstovi na de-AT.                                                                    |
 | `src/pages/dashboard/Registracija.js` | Registracija preko `/custom/v1/register`, zatim automatska prijava. | Postaje `SignUp.js`; nakon registracije poruka „Bitte bestätigen Sie Ihre E-Mail-Adresse“.               |
@@ -119,7 +119,7 @@ Cijene se **prikazuju na stranici**, a **plaća se osobno** (gotovinom ili banko
 
 > ⚠️ **Tri stvari iz front-6 koje ovdje radimo drukčije:**
 >
-> 1. U front-6 mapa `docs/` sadrži **gotov build** za GitHub Pages. Kod nas je `docs/` za **dokumentaciju** (ovaj plan, `pravna-pitanja.md`). Build ide u `build/` i ne commita se.
+> 1. U front-6 mapa `docs/` sadrži **gotov build** za GitHub Pages. Kod nas je `docs/` za **dokumentaciju** (ovaj plan, `OBJAVA.md`). Build ide u `build/` i ne commita se.
 > 2. U front-6 je `.env` commitan u git. Kod nas u git ide samo `.env.example`; `.env` je u `.gitignore`.
 > 3. Prijava i registracija u front-6 prikazuju poruke o greškama preko `dangerouslySetInnerHTML`. Kod nas se greške prikazuju kao običan tekst. HTML iz WordPressa prikazujemo samo za sadržaj koji je napisao vlasnik (npr. pravne stranice).
 
@@ -341,14 +341,17 @@ Owner ne treba posebne endpointe: s admin tokenom koristi `/wp/v2/inquiry`, `/wp
 
 ```
 dog-sitter/
-├── docs/                     # dokumentacija (hrvatski): PLAN.md, pravna-pitanja.md
+├── docs/                     # dokumentacija (hrvatski): PLAN.md, KORACI.md, OBJAVA.md
 ├── wordpress/                # samo NAŠ kod za WordPress, ne cijeli WordPress
 │   ├── plugins/dogsitter-core/
 │   └── acf-json/             # izvoz CPT-ova, taksonomija i polja
-├── public/
+├── index.html                # Vite ulaz
+├── vite.config.js            # dev server :3000, proxy /api, build u build/
+├── eslint.config.js
+├── tests/                    # vidi tests/README.md
 ├── src/
 │   ├── components/           # Header, Footer, ProtectedRoute, WpImage, ...
-│   ├── context/AuthContext.js
+│   ├── context/AuthContext.jsx
 │   ├── i18n/de-AT.js         # svi tekstovi sučelja
 │   ├── pages/
 │   │   ├── public/           # Home, Services, Contact, LegalPage
@@ -359,8 +362,8 @@ dog-sitter/
 │   │   ├── api.js            # wpRequest() s tokenom
 │   │   └── mappers.js        # snake_case (WP) ↔ camelCase (React)
 │   ├── utils/format.js       # cijene i datumi (de-AT)
-│   ├── App.js
-│   └── index.js
+│   ├── App.jsx
+│   └── index.jsx
 ├── docker-compose.yml
 ├── server.js                 # /api/contact
 ├── .env.example
@@ -435,7 +438,7 @@ volumes:
 - WordPress na poddomeni (npr. `api.<domena>.at`), React build na glavnoj domeni, oboje preko **HTTPS-a**.
 - `server.js` poslužuje build i `/api/contact` (`npm run start:prod`, kao u front-6), za što je potreban hosting s Node.js-om.
 - CORS ograničiti na domenu frontenda.
-- Hosting u EU/Austriji. Resend (slanje e-maila) navesti u izjavi o privatnosti kao izvršitelja obrade → dodati u [`docs/pravna-pitanja.md`](pravna-pitanja.md).
+- Hosting u EU/Austriji. Resend (slanje e-maila) navesti u izjavi o privatnosti kao izvršitelja obrade → dodati u [`docs/OBJAVA.md`](OBJAVA.md) (dio B).
 
 ### 2.7 Otvorena pitanja (dev stack)
 
@@ -508,4 +511,4 @@ Kalendar prikazuje samo `bestaetigt`. Slobodni dani prikazuju se kao pozadina i 
 
 Kupac vidi samo svoje pse i upite (tuđi zapis daje `404`). Polja „samo vlasnica“ (`meet_and_greet_done`, `compatible_with_meda`, `owner_notes`, `owner_note`)
 kupac ne može mijenjati niti čitati u napomenama. Javni `/availability` vraća samo datume (slobodni dani i zauzeti dani), bez imena i ID-jeva.
-Brisanje korisnika briše i njegove pse i upite ★ (vidi [`pravna-pitanja.md`](pravna-pitanja.md), rok čuvanja).
+Brisanje korisnika briše i njegove pse i upite ★ (vidi [`OBJAVA.md`](OBJAVA.md) (dio B), rok čuvanja).

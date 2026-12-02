@@ -5,6 +5,8 @@ export function useAsync(load, deps = []) {
   const [state, setState] = useState({ data: null, error: '', loading: true });
   useEffect(() => {
     let alive = true;
+    // Namjerno: pri promjeni `deps` treba ponovno prikazati učitavanje prije novog zahtjeva.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ data: null, error: '', loading: true });
     load().then(
       (data) => alive && setState({ data, error: '', loading: false }),

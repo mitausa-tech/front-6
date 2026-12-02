@@ -8,7 +8,6 @@ import { join } from 'node:path';
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\\/g, '/').replace(/\/$/, '');
 const EDGE = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const APP = 'http://localhost:3000';
-const WP = 'http://localhost:8080/wp-json';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let fails = 0;
 const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`); };
@@ -18,7 +17,6 @@ const ADMIN_PW = readFileSync('' + ROOT + '/.env', 'utf8').match(/^WP_ADMIN_PASS
 const rid = Date.now().toString().slice(-7);
 const EMAIL = `ui${rid}@test.invalid`;
 const PW1 = 'Test-Passwort-A1';
-const PW2 = 'Neues-Passwort-B2';
 const mailLog = () => execSync('docker exec atsiladidogsitter-wordpress-1 cat /tmp/wp-debug.log', { maxBuffer: 1 << 26 }).toString();
 const lastToken = (route) => {
   const re = new RegExp(`An: ${EMAIL.replace('.', '\\.')}[\\s\\S]*?${route}\\?token=([0-9a-f]{64})`, 'g');
@@ -32,7 +30,7 @@ const profile = mkdtempSync(join(tmpdir(), 'edge-test-'));
 const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=9225', `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
 let targets;
 for (let i = 0; i < 40; i++) {
-  try { targets = await (await fetch('http://127.0.0.1:9225/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch {}
+  try { targets = await (await fetch('http://127.0.0.1:9225/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch { /* Edge još nije spreman: ponovi */ }
   await sleep(500);
 }
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);

@@ -1,11 +1,9 @@
-import { fileURLToPath } from 'node:url';
 import { cleanupTestUsers } from './cleanup.mjs';
 import { spawn, execSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\\/g, '/').replace(/\/$/, '');
 const EDGE = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const APP = 'http://localhost:3000';
 const WP = 'http://localhost:8080/wp-json';
@@ -30,7 +28,7 @@ const profile = mkdtempSync(join(tmpdir(), 'edge-test-'));
 const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=9224', `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
 let targets;
 for (let i = 0; i < 40; i++) {
-  try { targets = await (await fetch('http://127.0.0.1:9224/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch {}
+  try { targets = await (await fetch('http://127.0.0.1:9224/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch { /* Edge još nije spreman: ponovi */ }
   await sleep(500);
 }
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);

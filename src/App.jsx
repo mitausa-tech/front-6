@@ -1,9 +1,9 @@
+import { lazy, Suspense } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import { de } from './i18n/de-AT';
 import Account from './pages/account/Account';
-import DashCalendar from './pages/dashboard/Calendar';
 import DashCustomers from './pages/dashboard/Customers';
 import DashDaysOff from './pages/dashboard/DaysOff';
 import DashInquiries from './pages/dashboard/Inquiries';
@@ -21,6 +21,9 @@ import Contact from './pages/public/Contact';
 import Home from './pages/public/Home';
 import LegalPage from './pages/public/LegalPage';
 import Services from './pages/public/Services';
+
+// FullCalendar (~350 kB) se učitava tek kad vlasnica otvori kalendar, ne za posjetitelje i kupce.
+const DashCalendar = lazy(() => import('./pages/dashboard/Calendar'));
 
 const customerPage = (node) => <ProtectedRoute role="customer">{node}</ProtectedRoute>;
 const ownerPage = (node) => <ProtectedRoute role="owner">{node}</ProtectedRoute>;
@@ -50,7 +53,11 @@ export default function App() {
 
         <Route path="/dashboard" element={ownerPage(<DashOverview />)} />
         <Route path="/dashboard/anfragen" element={ownerPage(<DashInquiries />)} />
-        <Route path="/dashboard/kalender" element={ownerPage(<DashCalendar />)} />
+        <Route path="/dashboard/kalender" element={ownerPage(
+              <Suspense fallback={<p>{de.common.loading}</p>}>
+                <DashCalendar />
+              </Suspense>,
+            )} />
         <Route path="/dashboard/kunden" element={ownerPage(<DashCustomers />)} />
         <Route path="/dashboard/leistungen" element={ownerPage(<DashServices />)} />
         <Route path="/dashboard/freie-tage" element={ownerPage(<DashDaysOff />)} />

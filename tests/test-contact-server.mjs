@@ -1,3 +1,4 @@
+/* eslint-disable no-control-regex -- test namjerno provjerava kontrolne znakove */
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import http from 'node:http';

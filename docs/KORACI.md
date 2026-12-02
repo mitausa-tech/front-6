@@ -12,7 +12,7 @@
 | **Sonnet** | Piše kod i konfiguraciju te provodi **provjeru** svakog koraka.        |
 | **Opus**   | Savjetnik: pregledava rezultat na kraju **svake faze** (kontrolna točka) i odobrava prelazak na sljedeću. |
 
-**Pravilo:** faza se ne zatvara dok Sonnet nije prošao sve provjere, a Opus potvrdio kontrolnu točku. Ovaj dokument je samo priprema; **ništa još nije instalirano ni stvoreno** (nema `git init`, nema `npm install`).
+**Pravilo:** faza se ne zatvara dok Sonnet nije prošao sve provjere, a Opus potvrdio kontrolnu točku. Ovaj dokument je bio priprema i sada je **zapis provedenih koraka**: faze 0–9 su provedene (faza 9 tehnički; objava čeka odluke iz [OBJAVA.md](OBJAVA.md)). Stvarno stanje koda je mjerodavnije od teksta koraka; pokretanje i testovi su u [README.md](../README.md).
 
 ## Sadržaj
 
@@ -246,9 +246,9 @@
 
 ### Korak 6.1: `package.json` iz front-6
 
-- **Cilj:** projekt s istim paketima i skriptama kao front-6 (React 19, `react-scripts` 5.0.1, `react-router-dom` 7, Bootstrap 5, `react-bootstrap-icons`, `express`, `dotenv`, `concurrently`).
+- **Cilj:** projekt s istim paketima i skriptama kao front-6 (React 19, Vite (prvotno `react-scripts`, zamijenjen), `react-router-dom` 7, Bootstrap 5, `react-bootstrap-icons`, `express`, `dotenv`, `concurrently`).
 - **Zašto:** isto kao u tečaju; poznate, radne verzije.
-- **Datoteke:** `package.json`, `public/`, `src/index.js`, `src/App.js`.
+- **Datoteke:** `package.json`, `index.html`, `vite.config.js`, `src/index.jsx`, `src/App.jsx`.
 - **Provjera:** `npm install`, zatim `npm run web` (ne `npm start`: ta skripta pokreće i `server.js`, kojeg još nema, pa `concurrently -k` ugasi i React). Aplikacija se otvara na `http://localhost:3000`. Do faze 8 uvijek `npm run web`.
 - **Tko:** Haiku čita front-6 `package.json`; Sonnet piše.
 - **Ako `npm install` zbog peer-ovisnosti ne uspije:** pokušati `npm install --legacy-peer-deps` i zabilježiti to u README-u. Ne pretpostavljati unaprijed da će se pojaviti problem. Ne koristiti `npx create-react-app` (zastario).
@@ -263,7 +263,7 @@
 5. `src/i18n/de-AT.js`: svi tekstovi sučelja.
 6. `src/context/AuthContext.js`: token, `displayName`, `role`, `emailVerified`; pri pokretanju poziva `/token/validate`.
 7. `src/components/ProtectedRoute.js` s propom `role`.
-8. Rute iz tablice u PLAN 2.4 u `App.js`.
+8. Rute iz tablice u PLAN 2.4 u `App.jsx`.
 
 - **Provjera:** `npm run web` bez grešaka; prijava admin računa vraća token i `role`; `/dashboard` bez prijave preusmjerava na `/anmelden`; greške se prikazuju kao običan tekst (bez `dangerouslySetInnerHTML`).
 - **Tko:** Sonnet.
@@ -299,7 +299,7 @@ Redoslijed: javne, zatim račun, zatim nadzorna ploča.
   npm run build
   Select-String -Path build\static\js\*.js -Pattern "STVARNA_VRIJEDNOST_RESEND_KLJUCA" -SimpleMatch
   ```
-  Očekivano: nema pogodaka. (Traži se stvarna vrijednost iz `.env`, ne općeniti niz. Varijabla bez prefiksa `REACT_APP_` ionako nikad ne ulazi u build, pa ova provjera pokazuje da je ključ ostao samo na serveru.)
+  Očekivano: nema pogodaka. (Traži se stvarna vrijednost iz `.env`, ne općeniti niz. Varijabla bez prefiksa `VITE_` ionako nikad ne ulazi u build, pa ova provjera pokazuje da je ključ ostao samo na serveru.)
 - **Napomena (provedeno):** u razvoju `vite.config.js` (`server.proxy`) preusmjerava `/api` na `:3001`. Dok `RESEND_API_KEY` i `CONTACT_EMAIL` nisu u `.env`, `/api/contact` odgovara `503`.
 - **Tko:** Sonnet.
 
@@ -309,7 +309,7 @@ Redoslijed: javne, zatim račun, zatim nadzorna ploča.
 
 - WordPress na poddomeni, React build na glavnoj domeni, oboje preko HTTPS-a; CORS ograničen na domenu frontenda; hosting u EU/Austriji (PLAN 2.6).
 - Resend navesti u izjavi o privatnosti kao izvršitelja obrade.
-- Pravna pitanja (privatna djelatnost bez obrta, oporezivanje, rok čuvanja) vode se u [`pravna-pitanja.md`](pravna-pitanja.md). Taj dokument još treba provjeriti i dopuniti.
+- Pravna pitanja (privatna djelatnost bez obrta, oporezivanje, rok čuvanja) vode se u [`OBJAVA.md`](OBJAVA.md) (dio B). Taj dokument još treba provjeriti i dopuniti.
 - **Tko:** Sonnet priprema; **pravna pitanja rješava odvjetnik i porezni savjetnik**, ne model.
 
 > **Završna kontrolna točka (Opus):** sigurnosni i pravni pregled prije objave.
