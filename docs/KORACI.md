@@ -100,9 +100,9 @@
 - **Datoteke:** nijedna u gitu (dodaci se instaliraju u wp-adminu).
 - **Provjera:**
   ```powershell
-  curl.exe -s http://localhost:8080/wp-json/ | Select-String "jwt-auth/v1"
+  (curl.exe -s http://localhost:8080/wp-json/ | ConvertFrom-Json).namespaces -contains 'jwt-auth/v1'
   ```
-  Očekivano: namespace `jwt-auth/v1` je naveden.
+  Očekivano: `True`. (WordPress u JSON-u escapea kosu crtu kao `jwt-auth\/v1`, pa običan `Select-String "jwt-auth/v1"` nikad ne pronađe podudaranje.)
 - **Tko:** Sonnet.
 
 ### Korak 2.3: provjera prijave
