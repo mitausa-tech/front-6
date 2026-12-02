@@ -28,7 +28,8 @@ export default function ResetPassword() {
 
   return (
     <div className="row justify-content-center">
-      <div className="col-md-6 col-lg-4">
+      <div className="col-md-8 col-lg-5">
+        <div className="page-card">
         <h1 className="h3 mb-3">{de.password.resetTitle}</h1>
         {done ? (
           <>
@@ -60,6 +61,7 @@ export default function ResetPassword() {
             )}
           </form>
         )}
+        </div>
       </div>
     </div>
   );

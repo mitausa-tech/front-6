@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Picture from '../../components/Picture';
 import { useAsync } from '../../hooks/useAsync';
 import { de } from '../../i18n/de-AT';
 import { createDog, getDogs, updateDog } from '../../services/customer';
@@ -106,7 +107,12 @@ export default function Dogs() {
       {loading && <p className="text-muted">{de.common.loading}</p>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       {editing && <DogForm initial={editing === 'new' ? null : editing} onSaved={done} onCancel={() => setEditing(null)} />}
-      {dogs && dogs.length === 0 && !editing && <p>{de.dogs.empty}</p>}
+      {dogs && dogs.length === 0 && !editing && (
+        <div className="empty-state">
+          <Picture slot="empty-dogs" />
+          <p>{de.dogs.empty}</p>
+        </div>
+      )}
       {dogs?.map((d) => (
         <div className="card mb-2" key={d.id}>
           <div className="card-body d-flex justify-content-between align-items-start gap-3">

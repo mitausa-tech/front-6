@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Picture from '../../components/Picture';
 import { Link } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync';
 import { de } from '../../i18n/de-AT';
@@ -31,11 +32,16 @@ export default function Inquiries() {
   return (
     <>
       <h1>{de.inquiries.title}</h1>
-      <p><Link to="/konto/anfrage-neu">{de.inquiries.newLink}</Link></p>
+      <p><Link className="btn btn-accent" to="/konto/anfrage-neu">{de.inquiries.newLink}</Link></p>
       {loading && <p className="text-muted">{de.common.loading}</p>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       {actionError && <div className="alert alert-danger" role="alert">{actionError}</div>}
-      {data && data.inquiries.length === 0 && <p>{de.inquiries.empty}</p>}
+      {data && data.inquiries.length === 0 && (
+        <div className="empty-state">
+          <Picture slot="empty-inquiries" />
+          <p>{de.inquiries.empty}</p>
+        </div>
+      )}
       {data?.inquiries.map((q) => (
         <div className="card mb-2" key={q.id}>
           <div className="card-body">

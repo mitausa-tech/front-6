@@ -27,8 +27,8 @@ export default function VerifyEmail() {
   }, [token]);
 
   return (
-    <>
-      <h1>{de.verify.title}</h1>
+    <div className="page-narrow page-card">
+      <h1 className="h3">{de.verify.title}</h1>
       {state === 'working' && <p className="text-muted">{de.verify.working}</p>}
       {state === 'ok' && (
         <>
@@ -45,6 +45,6 @@ export default function VerifyEmail() {
           {de.verify.failed}
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -26,7 +26,8 @@ export default function Register() {
 
   return (
     <div className="row justify-content-center">
-      <div className="col-md-6 col-lg-4">
+      <div className="col-md-8 col-lg-5">
+        <div className="page-card">
         <h1 className="h3 mb-3">{de.register.title}</h1>
         {done ? (
           <div className="alert alert-success" role="status">
@@ -63,6 +64,7 @@ export default function Register() {
         <p className="mt-3 small">
           {de.register.haveAccount} <Link to="/anmelden">{de.signIn.title}</Link>
         </p>
+        </div>
       </div>
     </div>
   );

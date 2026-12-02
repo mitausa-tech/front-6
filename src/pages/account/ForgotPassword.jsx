@@ -24,7 +24,8 @@ export default function ForgotPassword() {
 
   return (
     <div className="row justify-content-center">
-      <div className="col-md-6 col-lg-4">
+      <div className="col-md-8 col-lg-5">
+        <div className="page-card">
         <h1 className="h3 mb-3">{de.password.forgotTitle}</h1>
         {done ? (
           <div className="alert alert-success" role="status">
@@ -47,6 +48,7 @@ export default function ForgotPassword() {
             </button>
           </form>
         )}
+        </div>
       </div>
     </div>
   );

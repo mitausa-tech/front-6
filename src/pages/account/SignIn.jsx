@@ -34,7 +34,8 @@ export default function SignIn() {
 
   return (
     <div className="row justify-content-center">
-      <div className="col-md-6 col-lg-4">
+      <div className="col-md-8 col-lg-5">
+        <div className="page-card">
         <h1 className="h3 mb-3">{de.signIn.title}</h1>
         <form onSubmit={handleSubmit}>
           <div className="mb-3">
@@ -64,6 +65,7 @@ export default function SignIn() {
         <p className="small">
           {de.signIn.noAccount} <Link to="/registrieren">{de.signIn.registerLink}</Link>
         </p>
+        </div>
       </div>
     </div>
   );

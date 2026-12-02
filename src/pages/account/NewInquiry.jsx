@@ -52,14 +52,14 @@ export default function NewInquiry() {
   return (
     <div className="row">
       <div className="col-md-8 col-lg-6">
-        <h1>{de.newInquiry.title}</h1>
+        <h1 className="page-title">{de.newInquiry.title}</h1>
         <VerifyBanner />
         {data.dogs.length === 0 ? (
           <p>
             {de.newInquiry.needDog} <Link to="/konto/hunde">{de.newInquiry.addDog}</Link>
           </p>
         ) : (
-          <form onSubmit={submit}>
+          <form className="page-card" onSubmit={submit}>
             <div className="mb-3">
               <label className="form-label" htmlFor="q-dog">{de.newInquiry.dog}</label>
               <select id="q-dog" className="form-select" required value={form.dogId} onChange={(e) => setForm({ ...form, dogId: e.target.value, serviceId: '' })}>

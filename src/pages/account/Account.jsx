@@ -45,7 +45,7 @@ export default function Account() {
       <div className="d-flex gap-2 flex-wrap">
         <Link className="btn btn-outline-primary" to="/konto/hunde">{de.account.dogs}</Link>
         <Link className="btn btn-outline-primary" to="/konto/anfragen">{de.account.inquiries}</Link>
-        <Link className="btn btn-primary" to="/konto/anfrage-neu">{de.account.newInquiry}</Link>
+        <Link className="btn btn-accent" to="/konto/anfrage-neu">{de.account.newInquiry}</Link>
       </div>
     </>
   );
