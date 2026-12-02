@@ -324,6 +324,7 @@ Owner ne treba posebne endpointe: s admin tokenom koristi `/wp/v2/inquiry`, `/wp
 | `/kontakt`               | Kontakt                                     | javno       |
 | `/impressum`, `/datenschutz`, `/agb` | WordPress stranice po slugu     | javno       |
 | `/registrieren`, `/anmelden`, `/email-bestaetigen` | račun                | javno       |
+| `/passwort-vergessen`, `/passwort-zuruecksetzen` | zaboravljena lozinka (vlastiti tok, dodano 2.12.2026.) | javno |
 | `/konto`                 | Übersicht (status upoznavanja)              | `customer`  |
 | `/konto/hunde`           | Meine Hunde                                 | `customer`  |
 | `/konto/anfragen`        | Meine Anfragen und Termine                  | `customer`  |

@@ -58,7 +58,10 @@ export default function SignIn() {
             {busy ? de.signIn.submitting : de.signIn.submit}
           </button>
         </form>
-        <p className="mt-3 small">
+        <p className="mt-3 small mb-1">
+          <Link to="/passwort-vergessen">{de.password.forgotLink}</Link>
+        </p>
+        <p className="small">
           {de.signIn.noAccount} <Link to="/registrieren">{de.signIn.registerLink}</Link>
         </p>
       </div>

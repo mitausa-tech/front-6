@@ -62,6 +62,17 @@ export function AuthProvider({ children }) {
     return next;
   }, []);
 
+  /** Ponovno čita ulogu i potvrdu e-maila (npr. nakon potvrde e-maila u drugoj kartici). */
+  const refresh = useCallback(async () => {
+    const stored = loadAuth();
+    if (!stored?.token) return null;
+    const me = await wpRequest(`${WP_CUSTOM_URL}/me`);
+    const next = { ...stored, displayName: me.displayName, role: me.role, emailVerified: me.emailVerified };
+    saveAuth(next);
+    setAuth(next);
+    return next;
+  }, []);
+
   const value = useMemo(
     () => ({
       token: auth?.token || null,
@@ -72,8 +83,9 @@ export function AuthProvider({ children }) {
       checking,
       login,
       logout,
+      refresh,
     }),
-    [auth, checking, login, logout],
+    [auth, checking, login, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
