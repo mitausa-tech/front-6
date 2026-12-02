@@ -13,6 +13,7 @@ export function useAsync(load, deps = []) {
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return state;
 }
