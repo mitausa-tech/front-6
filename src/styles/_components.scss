@@ -1,0 +1,144 @@
+// Vlastite komponente. Boje i oblici dolaze iz _variables.scss; ovdje su raspored i detalji.
+$header-h: 4.25rem;
+
+html { scroll-behavior: smooth; scroll-padding-top: $header-h + 1rem; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+h1, .h1 { font-size: clamp(2rem, 1.2rem + 3.4vw, 3rem); letter-spacing: -0.01em; }
+h2, .h2 { font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2rem); }
+a { text-underline-offset: 0.18em; }
+
+// Vidljiv fokus svuda (terakota prsten s odmakom)
+:focus-visible { outline: 3px solid $terracotta; outline-offset: 3px; }
+.form-control:focus-visible, .form-select:focus-visible { outline: none; }
+
+.skip-link {
+  position: absolute; left: 1rem; top: -4rem; z-index: 1100; background: $green; color: #fff; padding: 0.6rem 1rem; border-radius: $border-radius-pill;
+  &:focus { top: 1rem; color: #fff; }
+}
+
+// Gumbi: glavni poziv na akciju je terakota, primarni je zeleni
+.btn { transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { box-shadow: none; }
+.btn-primary { --bs-btn-hover-bg: #{$green-deep}; --bs-btn-hover-border-color: #{$green-deep}; --bs-btn-active-bg: #{$green-deep}; --bs-btn-active-border-color: #{$green-deep}; --bs-btn-disabled-bg: #{$green}; --bs-btn-disabled-border-color: #{$green}; }
+.btn-accent { --bs-btn-color: #fff; --bs-btn-bg: #{$terracotta}; --bs-btn-border-color: #{$terracotta}; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #{$terracotta-deep}; --bs-btn-hover-border-color: #{$terracotta-deep}; --bs-btn-active-color: #fff; --bs-btn-active-bg: #{$terracotta-deep}; --bs-btn-active-border-color: #{$terracotta-deep}; --bs-btn-disabled-bg: #{$terracotta}; --bs-btn-disabled-border-color: #{$terracotta}; }
+.btn-outline-primary, .btn-outline-secondary, .btn-outline-danger, .btn-outline-dark { --bs-btn-border-width: 2px; }
+.btn-outline-secondary { --bs-btn-color: #{$ink}; --bs-btn-border-color: #{$muted}; --bs-btn-hover-bg: #{$ink}; --bs-btn-hover-border-color: #{$ink}; --bs-btn-hover-color: #fff; }
+.btn-link { font-weight: 700; color: $green; }
+
+// Obrasci
+.form-control, .form-select { min-height: 2.75rem; }
+.form-control-sm, .form-select-sm { min-height: 2.25rem; }
+.form-check-input { width: 1.25em; height: 1.25em; }
+textarea.form-control { min-height: 8rem; }
+
+// Slike (Picture): omjer stranica postavlja komponenta, object-fit: cover
+.pic { display: block; width: 100%; height: auto; object-fit: cover; background: $sage; }
+
+// Kartice
+.card { box-shadow: $box-shadow-sm; }
+.card-service { overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .card-service:hover { transform: translateY(-3px); box-shadow: $box-shadow; } }
+.price { font-family: $headings-font-family; font-weight: 600; font-size: 1.6rem; color: $terracotta; line-height: 1.2; }
+
+// Upozorenja: lijevi obrub (boja nije jedini signal, tekst je uvijek prisutan)
+.alert { border-width: 0 0 0 0.35rem; }
+.alert-info { --bs-alert-bg: #{$sage}; --bs-alert-color: #{$green-deep}; --bs-alert-border-color: #{$green}; --bs-alert-link-color: #{$green-deep}; }
+.alert-danger { --bs-alert-bg: #fbe9e6; --bs-alert-color: #7a241d; --bs-alert-border-color: #{$danger}; }
+.alert-success { --bs-alert-bg: #e5f2e6; --bs-alert-color: #1f4a2b; --bs-alert-border-color: #{$success}; }
+.alert-warning { --bs-alert-bg: #fdf0d5; --bs-alert-color: #5e3d00; --bs-alert-border-color: #{$warning}; }
+
+// Tablice
+.table { --bs-table-bg: transparent; }
+.table th { font-weight: 700; color: $green-deep; }
+.table-responsive { border-radius: $border-radius; background: #fff; border: 1px solid $sand; padding: 0.25rem 0.75rem; }
+
+.text-muted { color: $muted !important; }
+.badge { font-size: 0.85rem; padding: 0.4em 0.8em; }
+
+// Zaglavlje (sticky) i hamburger izbornik
+.site-header {
+  position: sticky; top: 0; z-index: 1000; background: rgba($cream, 0.96); backdrop-filter: blur(6px);
+  border-bottom: 1px solid $sand;
+  .bar { min-height: $header-h; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-family: $headings-font-family; font-weight: 600; font-size: 1.4rem; color: $green; text-decoration: none; }
+  .brand img { width: 2.4rem; height: 2.4rem; border-radius: 50%; }
+  .menu-toggle { margin-left: auto; display: none; align-items: center; gap: 0.4rem; background: transparent; border: 2px solid $green; color: $green; border-radius: $border-radius-pill; padding: 0.35rem 0.9rem; font-weight: 700; min-height: 2.75rem; }
+  .menu { display: flex; flex: 1; align-items: center; gap: 1rem; }
+  .menu-links { display: flex; gap: 0.25rem; list-style: none; margin: 0; padding: 0; flex: 1; }
+  .menu-links a { display: block; padding: 0.5rem 0.9rem; border-radius: $border-radius-pill; color: $ink; text-decoration: none; font-weight: 700; }
+  .menu-links a:hover { background: $sage; }
+  .menu-links a.active { background: $sage; color: $green-deep; box-shadow: inset 0 -3px 0 $terracotta; }
+  .menu-user { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+}
+@media (max-width: 767.98px) {
+  .site-header {
+    .menu-toggle { display: inline-flex; }
+    .menu { display: none; flex-basis: 100%; flex-direction: column; align-items: stretch; padding: 0.5rem 0 1rem; gap: 0.75rem; }
+    .menu.open { display: flex; }
+    .menu-links { flex-direction: column; }
+    .menu-links a { padding: 0.75rem 1rem; }
+    .menu-user { flex-direction: column; align-items: stretch; }
+    .menu-user .btn { width: 100%; }
+  }
+}
+
+// Podnožje
+.site-footer {
+  background: $green-deep; color: $cream; margin-top: 4rem; padding: 2.25rem 0;
+  a { color: $cream; }
+  a:hover { color: #fff; }
+  .brand-foot { font-family: $headings-font-family; font-size: 1.25rem; display: flex; align-items: center; gap: 0.6rem; }
+  .brand-foot img { width: 2rem; height: 2rem; border-radius: 50%; }
+  ul { list-style: none; padding: 0; margin: 0; display: flex; gap: 1.25rem; flex-wrap: wrap; }
+}
+
+main { min-height: 60vh; }
+.page-narrow { max-width: 34rem; margin-inline: auto; }
+.page-card { background: #fff; border: 1px solid $sand; border-radius: $border-radius-lg; box-shadow: $box-shadow-sm; padding: clamp(1.25rem, 4vw, 2.25rem); }
+.page-title { margin-bottom: 1.5rem; }
+.lead { font-size: 1.2rem; color: $ink; }
+
+// Početna
+.hero { display: grid; gap: 2rem; align-items: center; padding-block: 1rem 2rem; }
+@media (min-width: 768px) { .hero { grid-template-columns: 1.1fr 0.9fr; gap: 3rem; padding-block: 2rem 3rem; } }
+.hero .pic { border-radius: 2rem 2rem 2rem 0.75rem; box-shadow: $box-shadow; }
+.section-band { background: $sage; border-radius: 2rem; padding: clamp(1.5rem, 5vw, 3rem); margin-block: 2rem; }
+.about { display: grid; gap: 1.5rem; align-items: center; }
+@media (min-width: 576px) { .about { grid-template-columns: 11rem 1fr; } }
+.about .pic { border-radius: 50%; border: 4px solid #fff; box-shadow: $box-shadow-sm; max-width: 11rem; }
+
+// Prazna stanja
+.empty-state { text-align: center; padding: 1.5rem 1rem; }
+.empty-state .pic { max-width: 16rem; margin: 0 auto 1rem; border-radius: $border-radius-lg; }
+
+// Podnavigacija računa i dashboarda (pilule)
+.subnav { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0 0 1.5rem; padding: 0; list-style: none; }
+.subnav a { display: block; padding: 0.45rem 1rem; border-radius: $border-radius-pill; background: #fff; border: 1px solid $sand; color: $ink; text-decoration: none; font-weight: 700; }
+.subnav a:hover { background: $sage; }
+.subnav a.active { background: $green; color: #fff; border-color: $green; }
+
+// Dashboard
+.stat .stat-number { font-family: $headings-font-family; font-size: 2.75rem; line-height: 1; color: $green; }
+.dash .card { box-shadow: none; }
+.dash h1 { font-size: clamp(1.75rem, 1.2rem + 2vw, 2.25rem); }
+
+// FullCalendar u paleti stranice
+.fc { --fc-border-color: #{$sand}; --fc-button-bg-color: #{$green}; --fc-button-border-color: #{$green}; --fc-button-hover-bg-color: #{$green-deep}; --fc-button-hover-border-color: #{$green-deep}; --fc-button-active-bg-color: #{$green-deep}; --fc-button-active-border-color: #{$green-deep}; --fc-today-bg-color: #{rgba($apricot, 0.35)}; --fc-event-bg-color: #{$green}; --fc-event-border-color: #{$green}; --fc-page-bg-color: #fff; --fc-neutral-bg-color: #{$sage}; font-family: inherit; }
+.fc .fc-toolbar-title { font-family: $headings-font-family; font-size: 1.4rem; }
+.fc .fc-button { border-radius: $border-radius-pill; font-weight: 700; }
+
+.about-pic { border-radius: 50%; border: 4px solid #fff; box-shadow: $box-shadow-sm; }
+// Dugi redci u dashboardu: gumbi se lome u novi red umjesto da izlaze iz kartice
+.card .btn-group { flex-wrap: wrap; }
+
+// FullCalendar: bez podcrtavanja veza, bijela podloga
+.fc { background: #fff; border-radius: $border-radius; padding: 0.5rem; a { text-decoration: none; color: inherit; } }
+.fc .fc-col-header-cell-cushion { color: $green-deep; }
+// Tablice s unosima (usluge): na uskom zaslonu se pomiču vodoravno umjesto da stisnu polja
+.table-responsive .table { min-width: 34rem; }
+.dash h1 { margin-bottom: 1.25rem; }

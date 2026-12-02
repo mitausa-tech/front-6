@@ -1,0 +1,87 @@
+// Dizajn sustav „toplo i prirodno“: paleta, tipografija i oblici. Vrijednosti nadjačavaju Bootstrap Sass varijable.
+// Kontrasti (WCAG AA) izmjereni prema krem pozadini: ink 13.3, muted 5.3, green 7.0, terracotta 5.0.
+$cream: #fbf6ec;
+$ink: #2b2a26;
+$muted: #6b665c;
+$green: #2f5d46;
+$green-deep: #234836;
+$sage: #e3ede4;
+$terracotta: #b4492b;
+$terracotta-deep: #983b21;
+$apricot: #f2c9a5;
+$sand: #e7dcc8;
+
+$primary: $green;
+$secondary: $muted;
+$success: #2e6b3f;
+$info: $green;
+$warning: #8a5a00;
+$danger: #a8322a;
+$light: $cream;
+$dark: $ink;
+
+$body-bg: $cream;
+$body-color: $ink;
+$body-secondary-color: $muted;
+$body-tertiary-bg: $sage;
+$border-color: $sand;
+$link-color: $green;
+$link-hover-color: $green-deep;
+$link-shade-percentage: 0%;
+
+$font-family-sans-serif: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+$headings-font-family: 'Fredoka Variable', 'Nunito Variable', system-ui, sans-serif;
+$headings-font-weight: 600;
+$headings-color: $ink;
+$headings-line-height: 1.2;
+$font-size-base: 1.0625rem;
+$line-height-base: 1.6;
+
+$border-radius: 0.875rem;
+$border-radius-sm: 0.625rem;
+$border-radius-lg: 1.25rem;
+$border-radius-pill: 50rem;
+$box-shadow: 0 6px 20px rgba(107, 79, 58, 0.1);
+$box-shadow-sm: 0 2px 8px rgba(107, 79, 58, 0.08);
+
+$btn-border-radius: $border-radius-pill;
+$btn-border-radius-sm: $border-radius-pill;
+$btn-border-radius-lg: $border-radius-pill;
+$btn-padding-y: 0.6rem;
+$btn-padding-x: 1.35rem;
+$btn-padding-y-sm: 0.4rem;
+$btn-padding-x-sm: 1rem;
+$btn-font-weight: 700;
+$btn-focus-width: 0.2rem;
+
+$input-bg: #fff;
+$input-border-color: #a8987c;
+$input-padding-y: 0.65rem;
+$input-padding-x: 0.9rem;
+$input-border-radius: $border-radius-sm;
+$input-focus-border-color: $green;
+$input-focus-box-shadow: 0 0 0 0.2rem rgba($green, 0.25);
+$form-label-font-weight: 700;
+$form-label-margin-bottom: 0.4rem;
+$form-check-input-checked-bg-color: $green;
+$form-check-input-checked-border-color: $green;
+
+$card-border-color: $sand;
+$card-border-radius: $border-radius-lg;
+$card-bg: #fff;
+$card-spacer-x: 1.25rem;
+$card-spacer-y: 1.25rem;
+
+$alert-border-radius: $border-radius;
+$alert-padding-y: 0.9rem;
+$alert-padding-x: 1.1rem;
+$table-cell-padding-y: 0.7rem;
+$table-border-color: $sand;
+$table-hover-bg: rgba($green, 0.05);
+$list-group-bg: #fff;
+$list-group-border-color: $sand;
+$badge-border-radius: $border-radius-pill;
+$badge-font-weight: 700;
+$enable-shadows: false;
+$enable-dark-mode: false;
+$enable-rfs: false;
