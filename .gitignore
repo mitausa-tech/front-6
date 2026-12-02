@@ -1,0 +1,14 @@
+# Ovisnosti i build
+node_modules/
+build/
+
+# Tajne: u git ide samo .env.example
+.env
+.env.local
+.env.*.local
+
+# Ostalo
+.DS_Store
+Thumbs.db
+npm-debug.log*
+debug.log
