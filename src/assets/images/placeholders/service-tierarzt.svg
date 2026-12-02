@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" role="img" aria-label="Platzhalter: Tierarztbegleitung"><rect width="900" height="600" fill="#E3EDE4"/><rect width="900" height="600" fill="#C5DAC9"/><rect x="510" y="150" width="120" height="120" rx="24" fill="#FBF6EC"/><path d="M570 175 v70 M535 210 h70" stroke="#B4492B" stroke-width="16" stroke-linecap="round"/><g transform="translate(390 330) scale(1.4)">
+  <ellipse cx="-62" cy="-6" rx="22" ry="44" fill="#6B4F3A" transform="rotate(14 -62 -6)"/>
+  <ellipse cx="62" cy="-6" rx="22" ry="44" fill="#6B4F3A" transform="rotate(-14 62 -6)"/>
+  <ellipse cx="0" cy="0" rx="62" ry="58" fill="#FBF6EC"/>
+  <ellipse cx="0" cy="22" rx="30" ry="24" fill="#FBF6EC" opacity=".85"/>
+  <circle cx="-22" cy="-10" r="6" fill="#2F5D46"/><circle cx="22" cy="-10" r="6" fill="#2F5D46"/>
+  <ellipse cx="0" cy="10" rx="9" ry="6.5" fill="#6B4F3A"/>
+  <path d="M0 16 v8 M-10 28 q10 8 20 0" stroke="#6B4F3A" stroke-width="3" fill="none" stroke-linecap="round"/></g><text x="40" y="566" text-anchor="start" font-family="sans-serif" font-size="26" fill="#2F5D46" opacity=".6">Platzhalter: Tierarztbegleitung</text></svg>

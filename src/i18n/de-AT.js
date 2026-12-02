@@ -10,11 +10,23 @@ export const de = {
     signOut: 'Abmelden',
     account: 'Mein Konto',
     dashboard: 'Dashboard',
+    menu: 'Menü',
+    skip: 'Zum Inhalt springen',
+    main: 'Hauptnavigation',
+    dashNav: 'Dashboard-Navigation',
+    accountNav: 'Kontobereich',
   },
   footer: {
     imprint: 'Impressum',
     privacy: 'Datenschutz',
     terms: 'AGB',
+  },
+  // Alt-Texte der Bilder (Platzhalter jetzt; bei echten Fotos hier anpassen). Dekorative Bilder haben alt="" in slots.js.
+  images: {
+    logo: 'Dog Sitter Logo',
+    hero: 'Illustration: Hund mit Menschen im Grünen (Platzhalter)',
+    meda: 'Illustration von Meda, der Hündin (Platzhalter)',
+    owner: 'Illustration der Hundesitterin (Platzhalter)',
   },
   common: {
     loading: 'Wird geladen …',
