@@ -15,7 +15,7 @@
         "singular_name": "Einheit",
         "menu_name": "Einheiten",
         "all_items": "Einheiten",
-        "add_new_item": "Einheit hinzufÃ¼gen",
+        "add_new_item": "Einheit hinzufügen",
         "edit_item": "Einheit bearbeiten",
         "new_item": "Neu",
         "view_item": "Einheit ansehen",
@@ -62,5 +62,5 @@
     "meta_box_sanitize_cb": "",
     "enable_acf_abilities": true,
     "ai_description": "",
-    "modified": 1796213236
+    "modified": 1796213420
 }

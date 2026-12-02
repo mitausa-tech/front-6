@@ -1,10 +1,10 @@
 {
     "key": "group_service_details",
-    "title": "Leistung â€“ Details",
+    "title": "Leistung – Details",
     "fields": [
         {
             "key": "field_service_key",
-            "label": "SchlÃ¼ssel (nicht Ã¤ndern)",
+            "label": "Schlüssel (nicht ändern)",
             "name": "service_key",
             "aria-label": "",
             "type": "text",
@@ -148,5 +148,5 @@
     "display_title": "",
     "enable_acf_abilities": true,
     "ai_description": "",
-    "modified": 1796213236
+    "modified": 1796213420
 }

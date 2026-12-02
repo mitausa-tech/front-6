@@ -1,6 +1,6 @@
 {
     "key": "group_dog_details",
-    "title": "Hund â€“ Details",
+    "title": "Hund – Details",
     "fields": [
         {
             "key": "field_birth_year",
@@ -59,8 +59,8 @@
                 "id": ""
             },
             "choices": {
-                "male": "RÃ¼de",
-                "female": "HÃ¼ndin"
+                "male": "Rüde",
+                "female": "Hündin"
             },
             "return_format": "value",
             "multiple": 0,
@@ -198,7 +198,7 @@
         },
         {
             "key": "field_compatible_with_meda",
-            "label": "VertrÃ¤glich mit Meda (nur Besitzerin)",
+            "label": "Verträglich mit Meda (nur Besitzerin)",
             "name": "compatible_with_meda",
             "aria-label": "",
             "type": "select",
@@ -267,5 +267,5 @@
     "display_title": "",
     "enable_acf_abilities": true,
     "ai_description": "",
-    "modified": 1796213236
+    "modified": 1796213420
 }

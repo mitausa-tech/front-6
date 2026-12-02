@@ -1,6 +1,6 @@
 {
     "key": "taxonomy_dog_size",
-    "title": "GrÃ¶ÃŸen",
+    "title": "Größen",
     "menu_order": 0,
     "active": true,
     "taxonomy": "dog_size",
@@ -11,15 +11,15 @@
     "import_source": "",
     "import_date": "",
     "labels": {
-        "name": "GrÃ¶ÃŸen",
-        "singular_name": "GrÃ¶ÃŸe",
-        "menu_name": "GrÃ¶ÃŸen",
-        "all_items": "GrÃ¶ÃŸen",
-        "add_new_item": "GrÃ¶ÃŸe hinzufÃ¼gen",
-        "edit_item": "GrÃ¶ÃŸe bearbeiten",
+        "name": "Größen",
+        "singular_name": "Größe",
+        "menu_name": "Größen",
+        "all_items": "Größen",
+        "add_new_item": "Größe hinzufügen",
+        "edit_item": "Größe bearbeiten",
         "new_item": "Neu",
-        "view_item": "GrÃ¶ÃŸe ansehen",
-        "search_items": "GrÃ¶ÃŸen durchsuchen",
+        "view_item": "Größe ansehen",
+        "search_items": "Größen durchsuchen",
         "not_found": "Nichts gefunden"
     },
     "description": "",
@@ -62,5 +62,5 @@
     "meta_box_sanitize_cb": "",
     "enable_acf_abilities": true,
     "ai_description": "",
-    "modified": 1796213236
+    "modified": 1796213420
 }

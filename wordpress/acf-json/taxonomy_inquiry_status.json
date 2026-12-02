@@ -15,7 +15,7 @@
         "singular_name": "Status",
         "menu_name": "Status",
         "all_items": "Status",
-        "add_new_item": "Status hinzufÃ¼gen",
+        "add_new_item": "Status hinzufügen",
         "edit_item": "Status bearbeiten",
         "new_item": "Neu",
         "view_item": "Status ansehen",
@@ -62,5 +62,5 @@
     "meta_box_sanitize_cb": "",
     "enable_acf_abilities": true,
     "ai_description": "",
-    "modified": 1796213236
+    "modified": 1796213420
 }

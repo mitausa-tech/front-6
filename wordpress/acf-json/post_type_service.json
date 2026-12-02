@@ -14,7 +14,7 @@
         "singular_name": "Leistung",
         "menu_name": "Leistungen",
         "all_items": "Leistungen",
-        "add_new_item": "Leistung hinzufÃ¼gen",
+        "add_new_item": "Leistung hinzufügen",
         "edit_item": "Leistung bearbeiten",
         "new_item": "Neu",
         "view_item": "Leistung ansehen",
@@ -64,5 +64,5 @@
     "delete_with_user": false,
     "register_meta_box_cb": "",
     "enter_title_here": "",
-    "modified": 1796213236
+    "modified": 1796213420
 }
