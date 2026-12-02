@@ -319,11 +319,11 @@ Redoslijed: javne, zatim račun, zatim nadzorna ploča.
 
 | Odluka | Blokira korak |
 | ------ | ------------- |
-| Godina rođenja Mede (2019?) | 4.4, 7.1 |
+| ✅ Godina rođenja Mede: 2019. (potvrđeno 2.12.2026.) | 4.4, 7.1 |
 | Lokalno primanje e-maila (mail catcher; plan ga ne predviđa) | 5.3, 5.5 |
 | Poglavlje 5 u PLAN.md (tok rezervacije) još ne postoji | 5.4, 7.2 |
-| Naplata puta dulje od 1 km | 7.1 |
+| ✅ Naplata puta dulje od 1 km: € 0,50 po km iznad prvog (PLAN 2.3) | 7.1 |
 | CRA → Vite (i TypeScript) | 6.1 |
-| Kalendar: FullCalendar ili vlastita komponenta | 7.3 |
-| „Passwort vergessen“: WordPressov tok ili vlastiti endpoint | 7.2 |
+| ✅ Kalendar: FullCalendar (odlučeno 2.12.2026.) | 7.3 |
+| ✅ „Passwort vergessen“: vlastiti endpoint (odlučeno 2.12.2026.) | 7.2 |
 | Hosting za WordPress i Node.js | 9 |

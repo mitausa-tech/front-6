@@ -61,7 +61,7 @@ Usluge se spremaju u bazu podataka, a ne izravno u kod. Tako vlasnik kasnije mo�
 
 > ✅ **Odlučeno (1.12.2026.):** cijene se prikazuju **bez napomene o PDV-u**, a usluga se nudi **privatno** (bez obrta, bez UID-broja). Napomena „inkl. 20 % MwSt.“ uklonjena je s `/leistungen`, a oznaka o PDV-u iz AGB-a (`/agb#preise`). Dolazak do 1 km je uključen u cijenu, popusta nema.
 > ⚠️ **Za odvjetnika i poreznog savjetnika:** smije li se plaćeno čuvanje pasa nuditi privatno, bez obrta, i kako se oporezuje privatni prihod (porez na dohodak, računi/potvrde, rok čuvanja). Vidi [`docs/pravna-pitanja.md`](pravna-pitanja.md).
-> ⏳ **Još razjasniti:** koliko se naplaćuje put dulji od 1 km (npr. po km).
+> ✅ **Odlučeno (2.12.2026.):** put dulji od 1 km naplaćuje se **po km**: **€ 0,50 po svakom kilometru iznad prvog** (jedan smjer). Iznos odgovara austrijskom službenom kilometru za osobni automobil (`amtliches Kilometergeld`, € 0,50/km), a **vlasnica ga smije promijeniti**. Vrijedi i za godinu rođenja Mede: **2019.** je potvrđena.
 
 ### Cijene i plaćanje
 
