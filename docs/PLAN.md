@@ -93,7 +93,7 @@ Cijene se **prikazuju na stranici**, a **plaća se osobno** (gotovinom ili banko
 
 | Sloj              | Tehnologija                                                                                    | Zašto                                                                                    |
 | ----------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Frontend          | React 19, Create React App (`react-scripts` 5), JavaScript, `react-router-dom` 7, Bootstrap 5, `react-bootstrap-icons` | Isto kao u front-6, pa se znanje s tečaja može izravno primijeniti.                      |
+| Frontend          | React 19, Vite, JavaScript, `react-router-dom` 7, Bootstrap 5, `react-bootstrap-icons` | Isto kao u front-6, pa se znanje s tečaja može izravno primijeniti.                      |
 | Backend           | WordPress (headless) + ACF + „JWT Authentication for WP REST API“ + vlastiti dodatak `dogsitter-core` | Vlasnik dobiva gotovu administraciju; vrste sadržaja i polja slažu se klikanjem, bez puno PHP-a. |
 | Kontakt obrazac   | `server.js` (Express) + Resend                                                                 | API ključ za slanje e-maila ne smije završiti u pregledniku.                             |
 | Baza podataka     | MariaDB (MySQL)                                                                                | Standardna baza za WordPress.                                                            |
@@ -105,7 +105,7 @@ Cijene se **prikazuju na stranici**, a **plaća se osobno** (gotovinom ili banko
 
 | Datoteka u front-6                  | Što radi                                                       | Promjena za Dog Sitter                                                                                     |
 | ----------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `src/services/wordpress.js`         | Gradi URL-ove API-ja iz `REACT_APP_WORDPRESS_URL`.             | `WP_CUSTOM_URL` pokazuje na naš namespace `dogsitter/v1` (umjesto `custom/v1`).                           |
+| `src/services/wordpress.js`         | Gradi URL-ove API-ja iz `VITE_WORDPRESS_URL`.             | `WP_CUSTOM_URL` pokazuje na naš namespace `dogsitter/v1` (umjesto `custom/v1`).                           |
 | `src/context/AuthContext.js`        | Sprema JWT i ime korisnika u `localStorage`.                   | Dodatno sprema `role` i `emailVerified`; `nadimak` preimenovati u `displayName` (imena u kodu na engleskom). |
 | `src/components/ProtectedRoute.js`  | Pušta na rutu samo prijavljene.                                | Dobiva prop `role` (`"customer"` ili `"owner"`).                                                           |
 | `src/pages/dashboard/Prijava.js`    | Prijava preko `/jwt-auth/v1/token`.                            | Postaje `SignIn.js`, tekstovi na de-AT.                                                                    |
@@ -372,8 +372,8 @@ dog-sitter/
 **`.env.example`**
 
 ```bash
-# Frontend – sve s REACT_APP_ završava u pregledniku, ovdje NIKAD tajne
-REACT_APP_WORDPRESS_URL=http://localhost:8080
+# Frontend – sve s VITE_ završava u pregledniku, ovdje NIKAD tajne
+VITE_WORDPRESS_URL=http://localhost:8080
 
 # server.js (samo na serveru)
 RESEND_API_KEY=

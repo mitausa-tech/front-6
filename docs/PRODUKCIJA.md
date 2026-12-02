@@ -15,7 +15,7 @@ vezanja uz konkretnog davatelja. Pravna pitanja: [`pravna-pitanja.md`](pravna-pi
 | ---- | --------- | -------- |
 | Node (`server.js`) | `NODE_ENV=production` | uključuje HSTS |
 | Node | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `CONTACT_EMAIL` | pošiljatelj mora biti adresa koju Resend prihvaća (provjeriti u Resendu); `CONTACT_EMAIL` = adresa vlasnice |
-| Node | `REACT_APP_WORDPRESS_URL=https://api.<domena>.at` | ulazi u build **i** u CSP (`connect-src`); postaviti **prije** `npm run build` |
+| Node | `VITE_WORDPRESS_URL=https://api.<domena>.at` | ulazi u build **i** u CSP (`connect-src`); postaviti **prije** `npm run build` |
 | Node | `TRUST_PROXY=1` | samo ako je ispred Node-a obrnuti proxy; inače se ograničenje poruka (5/h po IP) računa na adresu proxyja |
 | Node | `RESEND_API_URL` | **ne postavljati** (test-hook) |
 | WordPress (kontejner/okolina) | `DOGSITTER_FRONTEND_URL=https://<glavna domena>` | jedina dopuštena CORS adresa i baza linkova u e-mailovima |
@@ -44,7 +44,7 @@ vezanja uz konkretnog davatelja. Pravna pitanja: [`pravna-pitanja.md`](pravna-pi
 
 ## Što se mora napraviti na produkciji i provjeriti
 
-1. `npm run build` s produkcijskim `REACT_APP_WORDPRESS_URL`; u `build/` **ne smije** biti `RESEND_API_KEY`, `JWT_AUTH_SECRET_KEY` ni admin lozinke:
+1. `npm run build` s produkcijskim `VITE_WORDPRESS_URL`; u `build/` **ne smije** biti `RESEND_API_KEY`, `JWT_AUTH_SECRET_KEY` ni admin lozinke:
    ```powershell
    Select-String -Path build\static\js\*.js -Pattern "<STVARNA_VRIJEDNOST>" -SimpleMatch
    ```
@@ -59,5 +59,5 @@ vezanja uz konkretnog davatelja. Pravna pitanja: [`pravna-pitanja.md`](pravna-pi
 - Nema ograničenja broja pokušaja prijave i registracije (WordPress/JWT ih ne ograničava). Preporuka: ograničenje na razini hostinga/WAF-a ili dodatak.
 - Nema samostalnog brisanja računa ni izvoza podataka za kupca (vidi `pravna-pitanja.md`, odjeljak 4).
 - Popisi u dashboardu učitavaju najviše 100 zapisa po vrsti.
-- `react-scripts` (CRA) je zastario i `npm audit` javlja ranjivosti u njegovom razvojnom alatnom lancu (ne ulaze u build). Zamjena (Vite) je otvorena odluka.
+- Frontend je prešao s CRA na **Vite**; `npm audit` javlja 0 ranjivosti. Glavni JS paket je ~500 kB (FullCalendar je u njemu); po potrebi učitavati kalendar lijeno (`React.lazy`).
 - Cijena puta iznad 1 km (€ 0,50/km, povratno) napisana je u `src/i18n/de-AT.js`, ne može se mijenjati iz WordPressa.

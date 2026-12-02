@@ -1,0 +1,15 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+// Dev server na :3000 (ista adresa kao prije; WordPress CORS i testovi je očekuju).
+// /api ide na server.js (:3001), kao što u produkciji isti Express poslužuje build i /api.
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 3000,
+    strictPort: true,
+    proxy: { '/api': { target: `http://localhost:${process.env.SERVER_PORT || 3001}`, changeOrigin: true } },
+  },
+  // `build/` ostaje izlazna mapa jer je poslužuje server.js. Bez source mapa (zadano), bez inline skripti (CSP).
+  build: { outDir: 'build', sourcemap: false },
+});

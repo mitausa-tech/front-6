@@ -32,7 +32,7 @@ if (process.env.TRUST_PROXY) app.set('trust proxy', /^\d+$/.test(process.env.TRU
 // Sigurnosna zaglavlja. CSP: skripte samo s iste domene (build bez inline skripti, vidi .env.production),
 // veze samo na istu domenu i na WordPress; stilovi smiju inline jer ih FullCalendar ubacuje.
 let wpOrigin = '';
-try { wpOrigin = new URL(process.env.REACT_APP_WORDPRESS_URL || 'http://localhost:8080').origin; } catch { /* nevaljan URL: bez dodatnog izvora */ }
+try { wpOrigin = new URL(process.env.VITE_WORDPRESS_URL || 'http://localhost:8080').origin; } catch { /* nevaljan URL: bez dodatnog izvora */ }
 const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", `connect-src 'self' ${wpOrigin}`.trim(), "font-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
 app.use((req, res, next) => {
   res.set({

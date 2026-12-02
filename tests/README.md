@@ -13,7 +13,7 @@ i na kraju brišu sve što su stvorili. Admin lozinka se čita iz `.env` (nikad 
 | `browser-account.mjs` | faza 7.2: registracija → upit → nova lozinka | isto |
 | `browser-dashboard.mjs` | faza 7.3 / kontrolna točka 7: cijeli tok kupac + vlasnica + kalendar | isto |
 
-Browser testovi koriste Edge (`EDGE_PATH` za drugu putanju) preko Chrome DevTools protokola i dev server na `:3000`
+Browser testovi koriste Edge (`EDGE_PATH` za drugu putanju) preko Chrome DevTools protokola i Vite dev server na `:3000`
 (StrictMode je namjerno uključen).
 
 Čišćenje ako test pukne usred toka (briše testne korisnike i njihove pse/upite):

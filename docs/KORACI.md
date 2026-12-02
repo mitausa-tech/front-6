@@ -68,7 +68,7 @@
 
 ### Korak 1.2: `.env.example`
 
-- **Cilj:** predložak varijabli okruženja iz PLAN 2.5 (`REACT_APP_WORDPRESS_URL`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `CONTACT_EMAIL`, `JWT_AUTH_SECRET_KEY`).
+- **Cilj:** predložak varijabli okruženja iz PLAN 2.5 (`VITE_WORDPRESS_URL`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `CONTACT_EMAIL`, `JWT_AUTH_SECRET_KEY`).
 - **Zašto:** u git ide samo predložak, bez tajni.
 - **Datoteke:** `.env.example`, zatim `Copy-Item .env.example .env`.
 - **Provjera:** `git status --short` prikazuje `.env.example`, ali ne `.env`. U `.env` upisati dugi nasumični `JWT_AUTH_SECRET_KEY`.
@@ -252,7 +252,7 @@
 - **Provjera:** `npm install`, zatim `npm run web` (ne `npm start`: ta skripta pokreće i `server.js`, kojeg još nema, pa `concurrently -k` ugasi i React). Aplikacija se otvara na `http://localhost:3000`. Do faze 8 uvijek `npm run web`.
 - **Tko:** Haiku čita front-6 `package.json`; Sonnet piše.
 - **Ako `npm install` zbog peer-ovisnosti ne uspije:** pokušati `npm install --legacy-peer-deps` i zabilježiti to u README-u. Ne pretpostavljati unaprijed da će se pojaviti problem. Ne koristiti `npx create-react-app` (zastario).
-- **Odluka:** Vite/TypeScript kasnije? Zasad ostaje CRA; varijable okruženja čitati samo u `src/services/wordpress.js`.
+- **Odluka:** Vite/TypeScript kasnije? Proveden prelazak na Vite (2.12.2026.); varijable okruženja čitati samo u `src/services/wordpress.js`.
 
 ### Korak 6.2: temeljne datoteke (ovim redom)
 
@@ -300,7 +300,7 @@ Redoslijed: javne, zatim račun, zatim nadzorna ploča.
   Select-String -Path build\static\js\*.js -Pattern "STVARNA_VRIJEDNOST_RESEND_KLJUCA" -SimpleMatch
   ```
   Očekivano: nema pogodaka. (Traži se stvarna vrijednost iz `.env`, ne općeniti niz. Varijabla bez prefiksa `REACT_APP_` ionako nikad ne ulazi u build, pa ova provjera pokazuje da je ključ ostao samo na serveru.)
-- **Napomena (provedeno):** u razvoju `src/setupProxy.js` preusmjerava `/api` na `:3001` (polje `proxy` u `package.json` ruši CRA dev server). Dok `RESEND_API_KEY` i `CONTACT_EMAIL` nisu u `.env`, `/api/contact` odgovara `503`.
+- **Napomena (provedeno):** u razvoju `vite.config.js` (`server.proxy`) preusmjerava `/api` na `:3001`. Dok `RESEND_API_KEY` i `CONTACT_EMAIL` nisu u `.env`, `/api/contact` odgovara `503`.
 - **Tko:** Sonnet.
 
 ---
@@ -324,7 +324,7 @@ Redoslijed: javne, zatim račun, zatim nadzorna ploča.
 | Lokalno primanje e-maila (mail catcher; plan ga ne predviđa) | 5.3, 5.5 |
 | ✅ Poglavlje 5 u PLAN.md napisano prema izgrađenom kodu; vlasnica ga treba pregledati (★ stavke) | 5.4, 7.2 |
 | ✅ Naplata puta dulje od 1 km: € 0,50 po km iznad prvog, obračun za povratni put (PLAN 2.3) | 7.1 |
-| CRA → Vite (i TypeScript) | 6.1 |
+| ✅ CRA → Vite (provedeno; TypeScript i dalje otvoren) | 6.1 |
 | ✅ Kalendar: FullCalendar, ostaje v6 (zrelija linija; v7 je novi) (odlučeno 2.12.2026.) | 7.3 |
 | ✅ „Passwort vergessen“: vlastiti endpoint (odlučeno 2.12.2026.) | 7.2 |
 | Hosting za WordPress i Node.js | 9 |

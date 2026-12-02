@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { de } from '../../i18n/de-AT';
 
-// Obrazac šalje na /api/contact (server.js → Resend). U razvoju CRA proxy preusmjerava na :3001.
+// Obrazac šalje na /api/contact (server.js → Resend). U razvoju Vite proxy preusmjerava na :3001.
 export default function Contact() {
   const [form, setForm] = useState({ name: '', email: '', message: '', website: '' });
   const [status, setStatus] = useState('idle'); // idle | sending | sent | failed | limited | invalid
