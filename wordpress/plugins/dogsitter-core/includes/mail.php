@@ -1,0 +1,69 @@
+<?php
+/**
+ * E-mailovi (de-AT). Lokalno (WP_ENVIRONMENT_TYPE = local) se e-mail ne šalje nego upisuje u
+ * wp-content/debug.log, jer plan još nema lokalni „mail catcher“ (KORACI, otvorene odluke).
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+add_filter( 'pre_wp_mail', function ( $return, $atts ) {
+	if ( 'local' !== wp_get_environment_type() ) {
+		return $return;
+	}
+	$to = is_array( $atts['to'] ) ? implode( ', ', $atts['to'] ) : $atts['to'];
+	error_log( "[dogsitter mail] An: {$to} | Betreff: {$atts['subject']}\n{$atts['message']}\n[/dogsitter mail]" );
+	return true;
+}, 10, 2 );
+
+/** Adresa frontenda (za linkove u e-mailovima). */
+function dogsitter_frontend_url() {
+	return untrailingslashit( apply_filters( 'dogsitter_frontend_url', 'http://localhost:3000' ) );
+}
+
+function dogsitter_send_mail( $to, $subject, $body ) {
+	return wp_mail( $to, $subject, $body, array( 'Content-Type: text/plain; charset=UTF-8' ) );
+}
+
+/** E-mail s linkom za potvrdu adrese. */
+function dogsitter_send_verification_mail( $user, $token ) {
+	$link = dogsitter_frontend_url() . '/email-bestaetigen?token=' . rawurlencode( $token );
+	$body = "Hallo {$user->display_name},\n\n"
+		. "bitte bestätigen Sie Ihre E-Mail-Adresse über diesen Link (gültig für 48 Stunden):\n\n{$link}\n\n"
+		. "Falls Sie sich nicht registriert haben, können Sie diese Nachricht ignorieren.\n";
+	return dogsitter_send_mail( $user->user_email, 'Bitte bestätigen Sie Ihre E-Mail-Adresse', $body );
+}
+
+/** Vlasnici: stigao je novi upit. */
+add_action( 'dogsitter_inquiry_created', function ( $inquiry_id ) {
+	$post  = get_post( $inquiry_id );
+	$owner = get_option( 'admin_email' );
+	if ( ! $post || ! $owner ) {
+		return;
+	}
+	$body = "Es ist eine neue Anfrage eingegangen:\n\n{$post->post_title}\n"
+		. 'Beginn: ' . get_field( 'start_at', $inquiry_id ) . "\n"
+		. 'Ende: ' . get_field( 'end_at', $inquiry_id ) . "\n\n"
+		. 'Im Dashboard ansehen: ' . dogsitter_frontend_url() . "/dashboard/anfragen\n";
+	dogsitter_send_mail( $owner, 'Neue Anfrage', $body );
+} );
+
+/** Kupcu: vlasnica je promijenila status upita. */
+add_action( 'set_object_terms', function ( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {
+	if ( 'inquiry_status' !== $taxonomy || 'inquiry' !== get_post_type( $object_id ) || empty( $old_tt_ids ) ) {
+		return; // novi upit (još bez statusa) ili druga vrsta zapisa
+	}
+	if ( ! array_diff( (array) $tt_ids, (array) $old_tt_ids ) && ! array_diff( (array) $old_tt_ids, (array) $tt_ids ) ) {
+		return; // nije se promijenilo
+	}
+	$post = get_post( $object_id );
+	$user = $post ? get_userdata( (int) $post->post_author ) : false;
+	if ( ! $user || ( get_current_user_id() === $user->ID ) ) {
+		return; // kupac sam je otkazao: nema potrebe za e-mailom
+	}
+	$term = wp_get_object_terms( $object_id, 'inquiry_status' );
+	$name = $term && ! is_wp_error( $term ) ? $term[0]->name : '';
+	$body = "Hallo {$user->display_name},\n\n"
+		. "der Status Ihrer Anfrage „{$post->post_title}“ hat sich geändert: {$name}.\n\n"
+		. 'Details finden Sie in Ihrem Konto: ' . dogsitter_frontend_url() . "/konto/anfragen\n";
+	dogsitter_send_mail( $user->user_email, 'Ihre Anfrage: ' . $name, $body );
+}, 10, 6 );

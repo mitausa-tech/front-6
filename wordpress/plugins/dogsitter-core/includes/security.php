@@ -1,0 +1,86 @@
+<?php
+/**
+ * Uloga `customer` i zaštita (KORACI 5.1).
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** Greška za REST odgovore. */
+function dogsitter_error( $code, $message, $status ) {
+	return new WP_Error( $code, $message, array( 'status' => $status ) );
+}
+
+/** Je li korisnik kupac (uloga `customer`)? Uloga se čita samo iz baze, nikad iz zahtjeva. */
+function dogsitter_is_customer( $user_id = 0 ) {
+	$user = $user_id ? get_userdata( $user_id ) : wp_get_current_user();
+	return $user && $user->exists() && in_array( 'customer', (array) $user->roles, true );
+}
+
+/** Uloga u planu: `owner` (administrator) ili `customer`. */
+function dogsitter_plan_role( $user ) {
+	if ( user_can( $user, 'manage_options' ) ) {
+		return 'owner';
+	}
+	return in_array( 'customer', (array) $user->roles, true ) ? 'customer' : 'other';
+}
+
+// Uloga `customer`: samo `read`.
+add_action( 'init', function () {
+	if ( ! get_role( 'customer' ) ) {
+		add_role( 'customer', 'Kunde', array( 'read' => true ) );
+	}
+} );
+
+// Bez pristupa wp-adminu i bez admin trake (osim za administratora).
+add_action( 'admin_init', function () {
+	if ( ! wp_doing_ajax() && ! current_user_can( 'manage_options' ) ) {
+		wp_safe_redirect( home_url( '/' ) );
+		exit;
+	}
+} );
+add_filter( 'show_admin_bar', function ( $show ) {
+	return current_user_can( 'manage_options' ) ? $show : false;
+} );
+
+// Popis autora ne smije otkriti korisničko ime (/?author=1 → /author/admin).
+add_action( 'template_redirect', function () {
+	if ( is_author() ) {
+		global $wp_query;
+		$wp_query->set_404();
+		status_header( 404 );
+		nocache_headers();
+	}
+}, 1 ); // prije redirect_canonical (prioritet 10), koji bi preusmjerio na /author/<korisničko ime>
+
+/**
+ * REST zaštita. Radi se na `rest_pre_dispatch` (a ne uklanjanjem ruta) da odgovor bude
+ * 401 za anonimne i 403 za prijavljene, a ne 404. Poredak ruta se normalizira (mala slova),
+ * jer WordPress rute prepoznaje bez obzira na velika/mala slova.
+ *
+ * - /wp/v2/users*: samo administrator (inače je popis korisnika javan, a kupac bi mogao
+ *   mijenjati vlastite podatke, npr. e-mail, u obilasku potvrde e-maila).
+ * - /wp/v2/dog, inquiry, day_off: svi osim administratora smiju samo GET na popis
+ *   (WordPress za njih vraća `[]`). Pojedinačni zapisi i pisanje idu preko dogsitter/v1/my/...
+ *   (inače bi kupac preko svojeg zapisa vidio polja „samo owner“ u ključu `acf`).
+ */
+add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
+	if ( null !== $result ) {
+		return $result;
+	}
+	$route = strtolower( rtrim( $request->get_route(), '/' ) );
+	if ( current_user_can( 'manage_options' ) ) {
+		return $result;
+	}
+	$status = is_user_logged_in() ? 403 : 401;
+
+	if ( preg_match( '#^/wp/v2/users(/|$)#', $route ) ) {
+		return dogsitter_error( 'rest_forbidden', 'Nicht erlaubt.', $status );
+	}
+	if ( preg_match( '#^/wp/v2/(dog|inquiry|day_off)(/.*)?$#', $route, $m ) ) {
+		$samo_popis = ( 'GET' === $request->get_method() ) && '' === ( $m[2] ?? '' );
+		if ( ! $samo_popis ) {
+			return dogsitter_error( 'rest_forbidden', 'Nicht erlaubt.', $status );
+		}
+	}
+	return $result;
+}, 10, 3 );

@@ -12,6 +12,12 @@ defined( 'ABSPATH' ) || exit;
 // (u kontejneru wp-content/acf-json, vidi mount u docker-compose.yml).
 define( 'DOGSITTER_ACF_JSON_DIR', WP_CONTENT_DIR . '/acf-json' );
 
+require_once __DIR__ . '/includes/security.php';
+require_once __DIR__ . '/includes/jwt.php';
+require_once __DIR__ . '/includes/mail.php';
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/customer-api.php';
+
 add_filter( 'acf/settings/save_json', function () {
 	return DOGSITTER_ACF_JSON_DIR;
 } );
