@@ -1,0 +1,66 @@
+{
+    "key": "taxonomy_dog_size",
+    "title": "GrÃ¶ÃŸen",
+    "menu_order": 0,
+    "active": true,
+    "taxonomy": "dog_size",
+    "object_type": [
+        "dog"
+    ],
+    "advanced_configuration": 0,
+    "import_source": "",
+    "import_date": "",
+    "labels": {
+        "name": "GrÃ¶ÃŸen",
+        "singular_name": "GrÃ¶ÃŸe",
+        "menu_name": "GrÃ¶ÃŸen",
+        "all_items": "GrÃ¶ÃŸen",
+        "add_new_item": "GrÃ¶ÃŸe hinzufÃ¼gen",
+        "edit_item": "GrÃ¶ÃŸe bearbeiten",
+        "new_item": "Neu",
+        "view_item": "GrÃ¶ÃŸe ansehen",
+        "search_items": "GrÃ¶ÃŸen durchsuchen",
+        "not_found": "Nichts gefunden"
+    },
+    "description": "",
+    "capabilities": {
+        "manage_terms": "manage_categories",
+        "edit_terms": "manage_categories",
+        "delete_terms": "manage_categories",
+        "assign_terms": "edit_posts"
+    },
+    "public": false,
+    "publicly_queryable": false,
+    "hierarchical": false,
+    "show_ui": true,
+    "show_in_menu": true,
+    "show_in_nav_menus": true,
+    "show_in_rest": true,
+    "rest_base": "dog_size",
+    "rest_namespace": "wp\/v2",
+    "rest_controller_class": "WP_REST_Terms_Controller",
+    "show_tagcloud": true,
+    "show_in_quick_edit": true,
+    "show_admin_column": false,
+    "rewrite": {
+        "permalink_rewrite": "taxonomy_key",
+        "slug": "",
+        "with_front": true,
+        "rewrite_hierarchical": false
+    },
+    "query_var": "taxonomy_key",
+    "query_var_name": "",
+    "default_term": {
+        "default_term_enabled": false,
+        "default_term_name": "",
+        "default_term_slug": "",
+        "default_term_description": ""
+    },
+    "sort": null,
+    "meta_box": "default",
+    "meta_box_cb": "",
+    "meta_box_sanitize_cb": "",
+    "enable_acf_abilities": true,
+    "ai_description": "",
+    "modified": 1796213236
+}
