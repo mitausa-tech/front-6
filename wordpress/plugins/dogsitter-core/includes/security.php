@@ -72,14 +72,16 @@ add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
 		return $result;
 	}
 	$status = is_user_logged_in() ? 403 : 401;
+	// WP_REST_Response (a ne WP_Error): WordPress /batch/v1 ruši se (500) na WP_Error iz rest_pre_dispatch.
+	$forbidden = new WP_REST_Response( array( 'code' => 'rest_forbidden', 'message' => 'Nicht erlaubt.', 'data' => array( 'status' => $status ) ), $status );
 
 	if ( preg_match( '#^/wp/v2/users(/|$)#', $route ) ) {
-		return dogsitter_error( 'rest_forbidden', 'Nicht erlaubt.', $status );
+		return $forbidden;
 	}
 	if ( preg_match( '#^/wp/v2/(dog|inquiry|day_off)(/.*)?$#', $route, $m ) ) {
 		$samo_popis = ( 'GET' === $request->get_method() ) && '' === ( $m[2] ?? '' );
 		if ( ! $samo_popis ) {
-			return dogsitter_error( 'rest_forbidden', 'Nicht erlaubt.', $status );
+			return $forbidden;
 		}
 	}
 	return $result;
