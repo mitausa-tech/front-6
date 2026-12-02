@@ -1,6 +1,6 @@
 # Testovi (ručno pokretanje, lokalni stack)
 
-Preduvjeti: `docker compose up -d`, seed pokrenut (faza 4), `.env` popunjen. Testovi koriste e-mail adrese `*@test.invalid`
+Preduvjeti: `docker compose up -d` (servis `wpcli` sam instalira WordPress i upiše seed; pričekaj da `docker compose logs wpcli` ispiše „Gotovo.“), `.env` popunjen. Testovi koriste e-mail adrese `*@test.invalid`
 i na kraju brišu sve što su stvorili. Admin lozinka se čita iz `.env` (nikad se ne ispisuje).
 
 | Skripta | Što provjerava | Pokretanje |

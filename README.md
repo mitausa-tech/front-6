@@ -17,11 +17,18 @@ dashboard za vlasnicu. **WordPress** (Docker, ACF, JWT, dodatak `dogsitter-core`
 ## Pokretanje (Windows, PowerShell)
 
 ```powershell
-Copy-Item .env.example .env      # popuniti vrijednosti (tajne nikad u git)
-docker compose up -d             # WordPress na http://localhost:8080
+Copy-Item .env.example .env      # popuniti vrijednosti (tajne nikad u git), obavezno JWT_AUTH_SECRET_KEY, WP_ADMIN_EMAIL, WP_ADMIN_PASSWORD
+docker compose up -d             # WordPress na http://localhost:8080, sam se priprema (vidi dolje)
+docker compose logs -f wpcli     # (opcionalno) prati pripremu; gotovo je kad piše "Gotovo."
 npm install
 npm start                        # Vite :3000 + server.js :3001 (/api se proxyja)
 ```
+
+**Što `docker compose up -d` radi sam** (servis `wpcli`, skripta [`wordpress/bootstrap/init.sh`](wordpress/bootstrap/init.sh)): pri prvom pokretanju instalira WordPress
+(jezik de_AT, admin korisnik `owner` s podacima iz `.env`), preuzme i aktivira ACF i JWT dodatke, aktivira `dogsitter-core`, postavi trajne poveznice,
+sinkronizira ACF definicije iz `wordpress/acf-json/` i upiše početne podatke (`wordpress/seed/seed.php`: usluge, stranice). Sve je idempotentno, pa
+ponovno pokretanje ništa ne dupla. Prva priprema traje oko minute (preuzimanje dodataka). Prijava u wp-admin: `http://localhost:8080/wp-admin`,
+korisnik `owner` ili `WP_ADMIN_EMAIL`. Ako nešto pođe po zlu: `docker compose logs wpcli`. Potpuno ispočetka: `docker compose down -v`, pa `up -d`.
 
 | Naredba | Što radi |
 | ------- | -------- |

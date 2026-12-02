@@ -12,10 +12,11 @@ services:
   wordpress:
     image: wordpress:latest
     ports:
-      - "8080:80"
+      # WP_PORT je opcionalan (npr. za drugu instancu); zadano je 8080
+      - "${WP_PORT:-8080}:80"
     depends_on:
       - db
-    environment:
+    environment: &wordpress-env
       WORDPRESS_DB_HOST: db
       WORDPRESS_DB_USER: wordpress
       WORDPRESS_DB_PASSWORD: wordpress
@@ -35,6 +36,29 @@ services:
       - wp_content:/var/www/html/wp-content
       - ./wordpress/plugins/dogsitter-core:/var/www/html/wp-content/plugins/dogsitter-core
       - ./wordpress/acf-json:/var/www/html/wp-content/acf-json
+
+  # Jednokratni pomoćnik pri svakom "docker compose up -d": čeka bazu, pa (samo što još nedostaje)
+  # instalira WordPress, dodatke, trajne poveznice, sinkronizira ACF i upisuje početne podatke.
+  # Sve je idempotentno. Zapisnik: docker compose logs wpcli. Skripta: wordpress/bootstrap/init.sh
+  wpcli:
+    image: wordpress:cli
+    user: "33:33" # isti korisnik kao www-data u slici wordpress (datoteke ostaju čitljive Apacheu)
+    depends_on:
+      - wordpress
+    restart: "no"
+    volumes_from:
+      - wordpress
+    environment:
+      <<: *wordpress-env
+      HOME: /tmp
+      WP_SITE_URL: ${VITE_WORDPRESS_URL:-http://localhost:8080}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:-}
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:-}
+    volumes:
+      - ./wordpress/bootstrap:/bootstrap:ro
+      - ./wordpress/seed:/seed:ro
+    entrypoint: ["sh", "/bootstrap/init.sh"]
+    command: []
 
 volumes:
   db:

@@ -1,0 +1,2 @@
+# Skripte koje se izvode u Linux kontejneru moraju imati LF (na Windowsu inače postanu CRLF i ne rade)
+*.sh text eol=lf

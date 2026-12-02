@@ -26,7 +26,8 @@
 7. [Faza 7: stranice](#faza-7-stranice)
 8. [Faza 8: `server.js` i Resend](#faza-8-serverjs-i-resend)
 9. [Faza 9: produkcija i pravna pitanja](#faza-9-produkcija-i-pravna-pitanja)
-10. [Otvorene odluke](#otvorene-odluke)
+10. [Faza 10: automatska priprema lokalnog okruženja](#faza-10-automatska-priprema-lokalnog-okruženja)
+11. [Otvorene odluke](#otvorene-odluke)
 
 ---
 
@@ -313,6 +314,29 @@ Redoslijed: javne, zatim račun, zatim nadzorna ploča.
 - **Tko:** Sonnet priprema; **pravna pitanja rješava odvjetnik i porezni savjetnik**, ne model.
 
 > **Završna kontrolna točka (Opus):** sigurnosni i pravni pregled prije objave.
+
+---
+
+## Faza 10: automatska priprema lokalnog okruženja
+
+> Dodano 2.12.2026. Fazama 2 i 4 gore opisani su koraci kako su se prvi put radili **ručno**; od sada ih na svježem računalu obavlja `docker compose up -d`.
+
+### Korak 10.1: servis `wpcli` i skripta `wordpress/bootstrap/init.sh`
+
+- **Cilj:** `docker compose up -d` na praznom računalu daje potpuno spreman WordPress: instaliran, s dodacima, trajnim poveznicama, ACF definicijama i početnim podacima.
+- **Zašto:** prije toga je trebalo ručno proći sedam koraka (instalacija, dodaci, permalinks, ACF Sync, seed…), a `seed.php` se nigdje nije pokretao sam. Zaborav jednog koraka dao bi prazan ili pokvaren sajt.
+- **Datoteke:** `docker-compose.yml` (novi servis `wpcli`, slika `wordpress:cli`, jednokratan, `restart: "no"`), `wordpress/bootstrap/init.sh` (redoslijed koraka), `wordpress/bootstrap/sync-acf.php` (isto što i ACF → Sync, bez prepisivanja `acf-json`), `.gitattributes` (`*.sh` uvijek s LF završecima).
+- **Redoslijed u `init.sh`:** čekanje na bazu → `wp core install` (samo ako nije instaliran; korisnik `owner`, podaci iz `.env`; briše se početni sadržaj WordPressa) → jezik de_AT → ACF + JWT preuzimanje, aktivacija s `dogsitter-core` → permalinks `/%postname%/` (samo ako nisu već postavljeni) → ACF sinkronizacija → `seed.php`.
+- **Idempotentnost:** svaki korak provjerava stanje, pa ponovno `docker compose up -d` (koji svaki put pokrene `wpcli`) ništa ne dupla i ne prepisuje. ACF uvoz preskače stavke kojih je baza aktualna.
+- **Provjera:** na praznom stanju (`docker compose down -v`, zatim `docker compose up -d`; pričekati da `docker compose logs wpcli` ispiše „Gotovo.“):
+  ```powershell
+  curl.exe -s "http://localhost:8080/wp-json/wp/v2/service"      # šest usluga s točnim price_cents
+  curl.exe -s "http://localhost:8080/wp-json/wp/v2/inquiry"      # []
+  curl.exe -s -o NUL -w "%{http_code}" http://localhost:8080/wp-json/wp/v2/users   # 401
+  ```
+  Provjereno 2.12.2026. na odvojenom Compose projektu (port 18080, `WP_PORT`): čisto pokretanje i drugo pokretanje daju 6 usluga, 4 stranice (`startseite`, `impressum`, `datenschutz`, `agb`), `meda_birth_year` 2019, prijava admina i `/me` rade, `acf-json` ostaje nepromijenjen.
+- **Napomena:** `WP_ADMIN_EMAIL` i `WP_ADMIN_PASSWORD` u `.env` moraju biti popunjeni prije prvog pokretanja (inače `wpcli` završi s greškom i objašnjenjem u zapisniku). Već instalirane instance se ne diraju: instalacija se preskače.
+- **Tko:** Sonnet.
 
 ---
 

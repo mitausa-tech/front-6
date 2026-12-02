@@ -345,7 +345,9 @@ dog-sitter/
 ├── docs/                     # dokumentacija (hrvatski): PLAN.md, KORACI.md, OBJAVA.md
 ├── wordpress/                # samo NAŠ kod za WordPress, ne cijeli WordPress
 │   ├── plugins/dogsitter-core/
-│   └── acf-json/             # izvoz CPT-ova, taksonomija i polja
+│   ├── acf-json/             # izvoz CPT-ova, taksonomija i polja
+│   ├── bootstrap/            # init.sh + sync-acf.php: automatska priprema pri "docker compose up -d"
+│   └── seed/seed.php         # početni podaci (usluge, stranice, taksonomije)
 ├── index.html                # Vite ulaz
 ├── vite.config.js            # dev server :3000, proxy /api, build u build/
 ├── eslint.config.js
@@ -388,7 +390,7 @@ CONTACT_EMAIL=
 JWT_AUTH_SECRET_KEY=
 ```
 
-**`docker-compose.yml`** (polazna verzija)
+**`docker-compose.yml`** (polazna verzija; stvarna datoteka u repozitoriju dodatno ima servis `wpcli` za automatsku pripremu, vidi korake niže)
 
 ```yaml
 services:
@@ -428,11 +430,14 @@ volumes:
 **Koraci:**
 
 1. `cp .env.example .env` i ispuniti vrijednosti.
-2. `docker compose up -d` → otvoriti `http://localhost:8080` i instalirati WordPress (jezik: „Deutsch (Österreich)“).
-3. Instalirati i aktivirati ACF, JWT Authentication for WP REST API i `dogsitter-core`. U ACF-u pokrenuti „Sync“ za grupe iz `acf-json`.
-4. Postavke → Permalinks → „Beitragsname“ (inače `/wp-json/...` ne radi).
-5. `npm install`, zatim `npm start` → React na `:3000` i `server.js` na `:3001` (kao u front-6).
-6. Provjera: `POST /wp-json/jwt-auth/v1/token` vraća token; `GET /wp-json/wp/v2/inquiry` bez tokena vraća `[]`.
+2. `docker compose up -d`. Servis `wpcli` (jednokratan, slika `wordpress:cli`, skripta `wordpress/bootstrap/init.sh`) **sam** instalira WordPress
+   (jezik „Deutsch (Österreich)“, admin `owner` iz `WP_ADMIN_EMAIL`/`WP_ADMIN_PASSWORD`), preuzme i aktivira ACF, JWT Authentication for WP REST API i `dogsitter-core`,
+   postavi Permalinks na „Beitragsname“ (inače `/wp-json/...` ne radi), sinkronizira ACF („Sync“ za grupe iz `acf-json`) i pokrene `wordpress/seed/seed.php`.
+   Sve je idempotentno. Napredak: `docker compose logs -f wpcli` (gotovo kad piše „Gotovo.“).
+3. `npm install`, zatim `npm start` → React na `:3000` i `server.js` na `:3001` (kao u front-6).
+4. Provjera: `POST /wp-json/jwt-auth/v1/token` vraća token; `GET /wp-json/wp/v2/inquiry` bez tokena vraća `[]`; `GET /wp-json/wp/v2/service` vraća šest usluga.
+
+> Ručni put (ako se `wpcli` ne želi koristiti): instalirati WordPress u pregledniku, ručno aktivirati dodatke, postaviti Permalinks, u ACF-u pokrenuti „Sync“ i seed pokrenuti s `wp eval-file`. Vidi [`KORACI.md`](KORACI.md), faza 10.
 
 ### 2.6 Produkcija (ukratko)
 
