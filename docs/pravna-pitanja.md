@@ -35,6 +35,7 @@
 3. Računi / potvrde o plaćanju: što izdati kupcu i što čuvati (BAO § 132, 7 godina?).
 4. Naplata puta iznad 1 km (€ 0,50 po prijeđenom km, povratno): je li to dio cijene usluge ili zasebna naknada, i kako se pokazuje na računu?
 5. Plaćanje gotovinom/prijenosom izvan aplikacije: evidencija prihoda.
+6. **Sukob brisanja i čuvanja:** brisanje korisnika sada briše i njegove upite, a upiti (s cijenom u trenutku slanja) jedini su zapis o rezervacijama. Ako zakon traži čuvanje evidencije (npr. 7 godina), brisanje računa na zahtjev (DSGVO čl. 17) treba **anonimizirati**, a ne brisati upite. Treba odluka savjetnika prije nego što se ugradi samostalno brisanje računa.
 
 ## 4. Što aplikacija već podržava, a što nedostaje (tehničko stanje)
 

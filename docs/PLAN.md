@@ -14,6 +14,7 @@
 
 1. [O projektu](#1-o-projektu)
 2. [Tehnologije (dev stack)](#2-tehnologije-dev-stack)
+5. [Tok rezervacije s obaveznim upoznavanjem](#5-tok-rezervacije-s-obaveznim-upoznavanjem)
 
 > Redoslijed izrade, korak po korak: [`KORACI.md`](KORACI.md).
 
@@ -454,3 +455,57 @@ volumes:
 - [ACF: WP REST API Integration](https://www.advancedcustomfields.com/?p=296011)
 - [ACF 6.1: Custom Post Types i taksonomije](https://wpengine.com/blog/acf-version-6-1/)
 - [WordPress: REST API za vlastite vrste sadržaja](https://developer.wordpress.org/rest-api/extending-the-rest-api/adding-rest-api-support-for-custom-content-types/)
+
+---
+
+## 5. Tok rezervacije s obaveznim upoznavanjem
+
+> ⚠️ **Opisuje kod kako je izgrađen (faze 5 i 7, 2.12.2026.)**, a ne unaprijed odlučena pravila. Vlasnica treba pregledati i potvrditi
+> ili izmijeniti svaku stavku, posebno brojčana ograničenja i pravila otkazivanja (označena ★: izmislio ih je model).
+
+### 5.1 Redoslijed za kupca
+
+1. Registracija (ime, e-mail, lozinka ≥ 8 znakova) → e-mail s linkom za potvrdu (vrijedi 48 h, jednokratan).
+2. Prijava, unos psa (`/konto/hunde`).
+3. Upit za **Kennenlernen** (`MEET_AND_GREET`, besplatan). Samo on je ponuđen dok pas nije prošao upoznavanje.
+4. Vlasnica potvrdi upit i nakon sastanka na `/dashboard/kunden` označi psa: **„Kennenlernen erledigt“** i **„Passt zu Meda“ = ja** (ili „nein“).
+5. Tek tada su ostale usluge dostupne za tog psa; kupac šalje upit (`/konto/anfrage-neu`).
+6. Vlasnica potvrdi ili odbije upit; potvrđeni se vide u kalendaru.
+
+### 5.2 Provjere pri slanju upita (`POST /dogsitter/v1/my/inquiries`), ovim redom
+
+| # | Provjera | Neuspjeh |
+| - | -------- | -------- |
+| 1 | e-mail kupca je potvrđen | `403 email_not_verified` |
+| 2 | pas pripada prijavljenom kupcu | `400 invalid_dog` |
+| 3 | usluga postoji, objavljena je i aktivna | `400 invalid_service` |
+| 4 | osim `MEET_AND_GREET`: pas ima `meet_and_greet_done` **i** `compatible_with_meda = yes` | `409 meet_and_greet_required` |
+| 5 | datumi: valjani, `end_at` nije prije `start_at`, početak je u budućnosti, ★ razmak ≤ 60 dana, nijedan dan nije „freier Tag“ | `400 invalid_dates` / `dates_in_past` / `range_too_long`, `409 day_off` |
+| 6 | zapis se sprema kao `private`, status `neu`, s `price_cents_snapshot` (cijena u trenutku slanja) | |
+
+★ Dodatna ograničenja: najviše **10 pasa** po kupcu (`too_many_dogs`), najviše **10 otvorenih (`neu`) upita** (`too_many_open_inquiries`), tekstovi ≤ **2000** znakova.
+★ `end_at` nije obavezan (jednodnevni upit); tada je kraj jednak početku.
+Sučelje dodatno **skriva** usluge koje pas još ne smije birati (UX); pravilo provodi backend.
+
+### 5.3 Statusi upita
+
+`neu` → vlasnica: **`bestaetigt`** ili **`abgelehnt`**; `bestaetigt` → vlasnica: **`erledigt`**.
+★ Kupac može **stornirati** (`storniert`) samo upit koji je `neu` ili `bestaetigt`; svaki drugi status daje `409 not_cancellable`.
+Kalendar prikazuje samo `bestaetigt`. Slobodni dani prikazuju se kao pozadina i blokiraju nove upite.
+
+### 5.4 E-mailovi
+
+| Događaj | Prima | Predmet |
+| ------- | ----- | ------- |
+| registracija / „Link erneut senden“ | kupac | Bitte bestätigen Sie Ihre E-Mail-Adresse |
+| novi upit | vlasnica (`admin_email`) | Neue Anfrage |
+| vlasnica promijeni status | kupac | Ihre Anfrage: <status> |
+| kupac sam otkaže | nitko (★) | |
+| „Passwort vergessen“ | kupac (samo uloga `customer`) | Neues Passwort festlegen (link vrijedi 1 h, ★ najviše 1 e-mail u minuti po računu) |
+| kontakt obrazac | vlasnica (preko Resenda) | Neue Nachricht über das Kontaktformular von … |
+
+### 5.5 Privatnost
+
+Kupac vidi samo svoje pse i upite (tuđi zapis daje `404`). Polja „samo vlasnica“ (`meet_and_greet_done`, `compatible_with_meda`, `owner_notes`, `owner_note`)
+kupac ne može mijenjati niti čitati u napomenama. Javni `/availability` vraća samo datume (slobodni dani i zauzeti dani), bez imena i ID-jeva.
+Brisanje korisnika briše i njegove pse i upite ★ (vidi [`pravna-pitanja.md`](pravna-pitanja.md), rok čuvanja).

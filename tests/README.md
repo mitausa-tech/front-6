@@ -9,6 +9,7 @@ i na kraju brišu sve što su stvorili. Admin lozinka se čita iz `.env` (nikad 
 | `test-reset-password.ps1` | „Passwort vergessen“, opoziv starih JWT-ova | `powershell -File tests\test-reset-password.ps1` |
 | `test-contact-server.mjs` | `server.js` (`/api/contact`) uz lažni Resend | `node tests/test-contact-server.mjs` (treba `npm run build`) |
 | `browser-public.mjs` | faza 7.1: javne stranice | dev server (`npm run web`), zatim `node tests/browser-public.mjs` |
+| `browser-auth.mjs` | faza 6: zaštićene rute, prijava, pokvaren token | isto |
 | `browser-account.mjs` | faza 7.2: registracija → upit → nova lozinka | isto |
 | `browser-dashboard.mjs` | faza 7.3 / kontrolna točka 7: cijeli tok kupac + vlasnica + kalendar | isto |
 
@@ -22,3 +23,5 @@ docker run --rm --volumes-from atsiladidogsitter-wordpress-1 --network atsiladid
   -v "${PWD}\tests:/seed" -e WORDPRESS_DB_HOST=db -e WORDPRESS_DB_USER=wordpress `
   -e WORDPRESS_DB_PASSWORD=wordpress -e WORDPRESS_DB_NAME=wordpress wordpress:cli wp eval-file /seed/cleanup-test-users.php
 ```
+
+Browser testovi rade i protiv produkcijskog poslužitelja (`npm run build`, zatim `$env:SERVER_PORT=3000; npm run start:prod`), što provjerava i CSP iz `server.js`.

@@ -98,6 +98,7 @@ add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
 add_action( 'rest_api_init', function () {
 	remove_filter( 'rest_pre_serve_request', 'rest_send_cors_headers' );
 	add_filter( 'rest_pre_serve_request', function ( $value ) {
+		header( 'Vary: Origin', false ); // predmemorije ne smiju miješati odgovore za različite Origin-e
 		$origin = get_http_origin();
 		$parts  = wp_parse_url( dogsitter_frontend_url() );
 		$allowed = ( $parts['scheme'] ?? 'https' ) . '://' . ( $parts['host'] ?? '' ) . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' );
@@ -105,7 +106,6 @@ add_action( 'rest_api_init', function () {
 			header( 'Access-Control-Allow-Origin: ' . esc_url_raw( $origin ) );
 			header( 'Access-Control-Allow-Methods: OPTIONS, GET, POST, PUT, PATCH, DELETE' );
 			header( 'Access-Control-Allow-Credentials: true' );
-			header( 'Vary: Origin', false );
 			header( 'Access-Control-Expose-Headers: X-WP-Total, X-WP-TotalPages, Link' );
 			header( 'Access-Control-Allow-Headers: Authorization, X-WP-Nonce, Content-Disposition, Content-MD5, Content-Type' );
 		}
@@ -131,3 +131,18 @@ add_action( 'delete_user', function ( $user_id ) {
 		wp_delete_post( $id, true );
 	}
 } );
+
+/**
+ * wp-login.php (javno na WordPress adresi) ne smije otkrivati postoji li račun:
+ * - neuspjela prijava ima uvijek isti tekst,
+ * - „Passwort vergessen“ za nepoznatu adresu ide na istu stranicu „E-Mail prüfen“ kao za poznatu.
+ */
+add_filter( 'login_errors', function () {
+	return 'Anmeldedaten sind nicht korrekt.';
+} );
+add_action( 'lostpassword_post', function ( $errors, $user_data ) {
+	if ( ! $user_data ) {
+		wp_safe_redirect( '/wp-login.php?checkemail=confirm' );
+		exit;
+	}
+}, 10, 2 );

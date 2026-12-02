@@ -6,7 +6,7 @@ vezanja uz konkretnog davatelja. Pravna pitanja: [`pravna-pitanja.md`](pravna-pi
 ## Arhitektura (PLAN 2.6)
 
 - **WordPress** na poddomeni (npr. `api.<domena>.at`), **React build + `server.js`** na glavnoj domeni, oboje samo preko **HTTPS-a**.
-- Hosting u EU/Austriji. Za `server.js` treba Node.js hosting (`NODE_ENV=production node server.js`).
+- Hosting u EU/Austriji. Za `server.js` treba Node.js hosting (`NODE_ENV=production npm run start:prod`).
 - `server.js` poslužuje `build/` i `/api/contact`; WordPress je zasebna usluga (PHP + MariaDB).
 
 ## Okolina (varijable, nikad u git)

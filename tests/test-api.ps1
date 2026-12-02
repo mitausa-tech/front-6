@@ -250,6 +250,16 @@ $l2 = Login 'admin' 'kriva-lozinka-xyz'
 $l3 = Login "nepostoji$rid" 'x'
 Check 'prijava: nepoznati e-mail, krivi admin-password i nepoznato ime daju isti odgovor' ($l1.Code -eq 403 -and $l1.Raw -eq $l2.Raw -and $l2.Raw -eq $l3.Raw -and $l1.Json.code -eq 'invalid_credentials') $l1.Raw
 
+function WpLoginError($user) {
+  $h = & curl.exe -s -b 'wordpress_test_cookie=WP%20Cookie%20check' -d "log=$user&pwd=pogresna-lozinka-1&testcookie=1&wp-submit=Log+In" "$($base -replace '/wp-json$','')/wp-login.php" | Out-String
+  if ($h -match 'id="login_error"[^>]*>([\s\S]*?)</div>') { ($Matches[1] -replace '<[^>]+>', '' -replace '\s+', ' ').Trim() } else { 'NO ERROR BOX' }
+}
+$e1 = WpLoginError "nepostoji$rid@test.invalid"; $e2 = WpLoginError 'admin'
+Check 'wp-login.php: isti tekst greske za nepoznat racun i admina' ($e1 -eq $e2 -and $e1 -ne 'NO ERROR BOX') "$e1 | $e2"
+$loc = { param($u) (& curl.exe -s -i -b 'wordpress_test_cookie=WP%20Cookie%20check' -d "user_login=$u&redirect_to=&wp-submit=x" "$($base -replace '/wp-json$','')/wp-login.php?action=lostpassword" | Select-String '^Location:').Line.Trim() }
+$l1 = & $loc "nepostoji$rid@test.invalid"; $l2 = & $loc 'admin'
+Check 'wp-login.php lostpassword: isto preusmjeravanje za nepoznat racun i admina' ($l1 -eq $l2 -and $l1) "$l1 | $l2"
+
 "=== UKUPNO NEUSPJEHA: $script:fails ==="
 
 
