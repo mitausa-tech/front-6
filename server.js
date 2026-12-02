@@ -55,6 +55,7 @@ app.post('/api/contact', async (req, res) => {
     // Samo običan tekst (bez HTML-a): unos posjetitelja se nikad ne tumači kao markup.
     const response = await fetch(RESEND_URL, {
       method: 'POST',
+      signal: AbortSignal.timeout(10000), // Resend ne odgovara -> 502 umjesto zauvijek otvorenog zahtjeva
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: RESEND_FROM_EMAIL,
@@ -73,6 +74,14 @@ app.post('/api/contact', async (req, res) => {
     console.error('[contact] Resend nije dostupan.');
     return res.status(502).json({ success: false, code: 'send_failed', message: 'Die Nachricht konnte nicht gesendet werden.' });
   }
+});
+
+// Greške (neispravan JSON, prevelik zahtjev ...): uvijek JSON, nikad HTML sa stack trace-om.
+app.use('/api', (err, req, res, next) => { // eslint-disable-line no-unused-vars
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  res.status(status).json(status < 500
+    ? { success: false, code: 'invalid_input', message: 'Bitte prüfen Sie Ihre Eingaben.' }
+    : { success: false, code: 'send_failed', message: 'Die Nachricht konnte nicht gesendet werden.' });
 });
 
 // Produkcija: React build. (Express 5 ne podržava goli `*`, zato završni middleware umjesto rute.)
