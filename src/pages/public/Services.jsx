@@ -2,14 +2,11 @@ import Picture from '../../components/Picture';
 import { serviceSlot } from '../../assets/images/slots';
 import { de } from '../../i18n/de-AT';
 import { useAsync } from '../../hooks/useAsync';
-import { fetchPriceUnits, fetchServices } from '../../services/content';
+import { fetchPublicServices } from '../../services/content';
 import { formatPrice } from '../../utils/format';
 
 export default function Services() {
-  const { data, error, loading } = useAsync(async () => {
-    const [services, units] = await Promise.all([fetchServices(), fetchPriceUnits()]);
-    return { services, units };
-  });
+  const { data, error, loading } = useAsync(fetchPublicServices);
 
   return (
     <>
@@ -18,6 +15,11 @@ export default function Services() {
       {error && (
         <div className="alert alert-danger" role="alert">
           {de.services.loadError}
+        </div>
+      )}
+      {data?.stale && (
+        <div className="alert alert-warning" role="status">
+          {de.services.staleNotice}
         </div>
       )}
       {data && (

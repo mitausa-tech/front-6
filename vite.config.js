@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 // /api ide na server.js (:3001), kao što u produkciji isti Express poslužuje build i /api.
 export default defineConfig({
   plugins: [react()],
+  // Podmapa na hostingu: js/css/slike se učitavaju s /siladi/..., ne s korijena domene (mora se slagati s basename u index.jsx).
+  base: '/siladi/',
   // Bootstrap 5 još koristi Sass @import i globalne funkcije; utišavamo samo ta poznata upozorenja.
   css: { preprocessorOptions: { scss: { quietDeps: true, silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function', 'mixed-decls'] } } },
   server: {

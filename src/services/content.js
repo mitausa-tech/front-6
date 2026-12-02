@@ -1,6 +1,7 @@
 import { htmlToText } from '../utils/text';
 import { WP_V2_URL } from './wordpress';
 import { wpRequest } from './api';
+import { FALLBACK_SERVICES, FALLBACK_UNITS } from './servicesFallback';
 
 /** Aktivne usluge, poredane po `sortOrder`. Javni endpoint, bez tokena. */
 export async function fetchServices() {
@@ -19,6 +20,33 @@ export async function fetchServices() {
     }))
     .filter((s) => s.isActive)
     .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+const CACHE_KEY = 'dogsitter.publicServices';
+
+/**
+ * Usluge za javnu stranicu: { services, units, stale }.
+ * Uspjeh se sprema u localStorage; ako WordPress nije dostupan, vraća se zadnja spremljena kopija,
+ * a ako je nema, ugrađeni rezervni popis. `stale: true` znači da podaci mogu biti zastarjeli.
+ */
+export async function fetchPublicServices() {
+  try {
+    const [services, units] = await Promise.all([fetchServices(), fetchPriceUnits()]);
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ services, units }));
+    } catch {
+      /* localStorage pun ili nedostupan: nije kritično */
+    }
+    return { services, units, stale: false };
+  } catch {
+    try {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY));
+      if (Array.isArray(cached?.services) && cached.services.length && cached.units) return { ...cached, stale: true };
+    } catch {
+      /* oštećena kopija: koristi se rezervni popis */
+    }
+    return { services: FALLBACK_SERVICES, units: FALLBACK_UNITS, stale: true };
+  }
 }
 
 /** Jedinice cijene (Stunde, Tag …) kao mapa id -> naziv. */

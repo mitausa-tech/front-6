@@ -53,6 +53,7 @@ export const de = {
     arrival:
       'Die Anfahrt bis 1 km ist im Preis enthalten. Für jeden weiteren Kilometer Entfernung verrechne ich € 0,50 je gefahrenem Kilometer, also für Hin- und Rückfahrt € 1,00 pro zusätzlichem Kilometer.',
     loadError: 'Die Leistungen konnten nicht geladen werden.',
+    staleNotice: 'Die aktuellen Daten konnten nicht geladen werden. Angezeigt wird der zuletzt bekannte Stand; Preise können abweichen.',
   },
   contact: {
     title: 'Kontakt',
