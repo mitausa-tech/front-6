@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import InfoCircle from 'react-bootstrap-icons/dist/icons/info-circle';
+import Picture from '../../components/Picture';
 import { de } from '../../i18n/de-AT';
 import { useAsync } from '../../hooks/useAsync';
 import { fetchPage } from '../../services/content';
@@ -11,25 +13,39 @@ export default function Home() {
 
   return (
     <>
-      <h1>{de.home.title}</h1>
-      <p className="lead">{de.home.intro}</p>
+      <section className="hero">
+        <div>
+          <h1>{de.home.title}</h1>
+          <p className="lead">{de.home.intro}</p>
+          <p className="d-flex gap-2 flex-wrap mb-0">
+            <Link className="btn btn-accent btn-lg" to="/leistungen">
+              {de.home.servicesLink}
+            </Link>
+            <Link className="btn btn-outline-primary btn-lg" to="/registrieren">
+              {de.home.registerLink}
+            </Link>
+          </p>
+        </div>
+        <Picture slot="hero" eager />
+      </section>
 
-      <div className="alert alert-info" role="note">
-        <h2 className="h5">{de.home.noticeTitle}</h2>
-        <p className="mb-0">{de.home.notice}</p>
+      <div className="section-band">
+        <div className="alert alert-info mb-0" role="note">
+          <h2 className="h5 d-flex align-items-center gap-2">
+            <InfoCircle aria-hidden="true" />
+            {de.home.noticeTitle}
+          </h2>
+          <p className="mb-0">{de.home.notice}</p>
+        </div>
       </div>
 
-      <h2 className="h4 mt-4">{de.home.medaTitle}</h2>
-      {age ? <p>{de.home.meda(age)}</p> : null}
-
-      <p className="d-flex gap-2 flex-wrap">
-        <Link className="btn btn-primary" to="/leistungen">
-          {de.home.servicesLink}
-        </Link>
-        <Link className="btn btn-outline-primary" to="/registrieren">
-          {de.home.registerLink}
-        </Link>
-      </p>
+      <section className="about">
+        <Picture slot="meda" />
+        <div>
+          <h2 className="h3">{de.home.medaTitle}</h2>
+          {age ? <p className="mb-0">{de.home.meda(age)}</p> : null}
+        </div>
+      </section>
     </>
   );
 }

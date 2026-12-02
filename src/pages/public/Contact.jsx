@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Picture from '../../components/Picture';
 import { de } from '../../i18n/de-AT';
 
 // Obrazac šalje na /api/contact (server.js → Resend). U razvoju Vite proxy preusmjerava na :3001.
@@ -23,16 +24,16 @@ export default function Contact() {
   };
 
   return (
-    <div className="row">
-      <div className="col-md-8 col-lg-6">
+    <div className="row g-4 align-items-start">
+      <div className="col-md-8 col-lg-7">
         <h1>{de.contact.title}</h1>
-        <p>{de.contact.intro}</p>
+        <p className="lead">{de.contact.intro}</p>
         {status === 'sent' ? (
           <div className="alert alert-success" role="status">
             {de.contact.sent}
           </div>
         ) : (
-          <form onSubmit={handleSubmit}>
+          <form className="page-card" onSubmit={handleSubmit}>
             <div className="mb-3">
               <label className="form-label" htmlFor="c-name">{de.contact.name}</label>
               <input id="c-name" className="form-control" required maxLength={100} value={form.name} onChange={set('name')} />
@@ -59,6 +60,9 @@ export default function Contact() {
             </button>
           </form>
         )}
+      </div>
+      <div className="col-md-4 col-lg-3 d-none d-md-block">
+        <Picture slot="owner" className="about-pic" />
       </div>
     </div>
   );
