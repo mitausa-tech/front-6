@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { useAsync } from '../../hooks/useAsync';
+import { de } from '../../i18n/de-AT';
+import { fetchAllDogs, fetchCustomers, updateDogOwnerFields } from '../../services/owner';
+
+function DogRow({ dog }) {
+  const [form, setForm] = useState({ meetAndGreetDone: dog.meetAndGreetDone, compatibleWithMeda: dog.compatibleWithMeda, ownerNotes: dog.ownerNotes });
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      await updateDogOwnerFields(dog.id, form);
+      setMsg(de.dash.saved);
+    } catch (err) {
+      setMsg(err.message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="border rounded p-3 mb-2">
+      <h3 className="h6">{dog.name} <span className="text-muted fw-normal">{[dog.breed, dog.birthYear].filter(Boolean).join(' · ')}</span></h3>
+      {dog.healthNotes && <p className="small mb-1"><strong>{de.dogs.healthNotes}:</strong> {dog.healthNotes}</p>}
+      {dog.behaviorNotes && <p className="small mb-2"><strong>{de.dogs.behaviorNotes}:</strong> {dog.behaviorNotes}</p>}
+      <div className="row g-2 align-items-end">
+        <div className="col-auto form-check ms-2">
+          <input id={`m-${dog.id}`} type="checkbox" className="form-check-input" checked={form.meetAndGreetDone} onChange={(e) => setForm({ ...form, meetAndGreetDone: e.target.checked })} />
+          <label className="form-check-label" htmlFor={`m-${dog.id}`}>{de.dash.meetDone}</label>
+        </div>
+        <div className="col-auto">
+          <label className="form-label small mb-0" htmlFor={`c-${dog.id}`}>{de.dash.compat}</label>
+          <select id={`c-${dog.id}`} className="form-select form-select-sm" value={form.compatibleWithMeda} onChange={(e) => setForm({ ...form, compatibleWithMeda: e.target.value })}>
+            {Object.entries(de.dash.compatOptions).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+        <div className="col-12 col-md">
+          <label className="form-label small mb-0" htmlFor={`n-${dog.id}`}>{de.dash.ownerNotes}</label>
+          <textarea id={`n-${dog.id}`} className="form-control form-control-sm" rows={1} value={form.ownerNotes} onChange={(e) => setForm({ ...form, ownerNotes: e.target.value })} />
+        </div>
+        <div className="col-auto">
+          <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={save}>{de.dash.save}</button>
+        </div>
+      </div>
+      {msg && <div className="small mt-1">{msg}</div>}
+    </div>
+  );
+}
+
+export default function Customers() {
+  const { data, error, loading } = useAsync(async () => {
+    const [customers, dogs] = await Promise.all([fetchCustomers(), fetchAllDogs()]);
+    return { customers: Object.values(customers), dogs };
+  });
+  return (
+    <>
+      <h1>{de.dash.customersTitle}</h1>
+      {loading && <p className="text-muted">{de.common.loading}</p>}
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      {data?.customers.map((c) => {
+        const dogs = data.dogs.filter((d) => d.ownerId === c.id);
+        return (
+          <section key={c.id} className="mb-4">
+            <h2 className="h5">{c.name} <small className="text-muted">{c.email}</small></h2>
+            {dogs.length === 0 ? <p className="small text-muted">{de.dash.noDogs}</p> : dogs.map((d) => <DogRow key={d.id} dog={d} />)}
+          </section>
+        );
+      })}
+    </>
+  );
+}

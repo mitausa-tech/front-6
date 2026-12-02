@@ -67,6 +67,10 @@ add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
 	if ( null !== $result ) {
 		return $result;
 	}
+	// CORS preflight (OPTIONS) nema podataka za prijavu; ne smije dobiti 401, inače preglednik blokira pravi zahtjev.
+	if ( 'OPTIONS' === $request->get_method() ) {
+		return $result;
+	}
 	$route = strtolower( rtrim( $request->get_route(), '/' ) );
 	if ( current_user_can( 'manage_options' ) ) {
 		return $result;
