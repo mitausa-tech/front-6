@@ -1,0 +1,32 @@
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_ROOT_PASSWORD: root
+    volumes:
+      - db:/var/lib/mysql
+
+  wordpress:
+    image: wordpress:latest
+    ports:
+      - "8080:80"
+    depends_on:
+      - db
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+      JWT_AUTH_SECRET_KEY: ${JWT_AUTH_SECRET_KEY}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('JWT_AUTH_SECRET_KEY', getenv('JWT_AUTH_SECRET_KEY'));
+        define('JWT_AUTH_CORS_ENABLE', true);
+    volumes:
+      - ./wordpress/plugins/dogsitter-core:/var/www/html/wp-content/plugins/dogsitter-core
+      - ./wordpress/acf-json:/var/www/html/wp-content/acf-json
+
+volumes:
+  db:
