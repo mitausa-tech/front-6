@@ -1,4 +1,4 @@
-﻿services:
+services:
   db:
     image: mariadb:11
     environment:
@@ -30,7 +30,7 @@
         define('JWT_AUTH_SECRET_KEY', getenv('JWT_AUTH_SECRET_KEY'));
         define('JWT_AUTH_CORS_ENABLE', true);
     volumes:
-      # Imenovani volumen: dodaci i jeziÄne datoteke ostaju i nakon "docker compose down"
+      # Imenovani volumen: dodaci i jezične datoteke ostaju i nakon "docker compose down"
       - wp_content:/var/www/html/wp-content
       - ./wordpress/plugins/dogsitter-core:/var/www/html/wp-content/plugins/dogsitter-core
       - ./wordpress/acf-json:/var/www/html/wp-content/acf-json
