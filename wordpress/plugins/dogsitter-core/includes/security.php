@@ -90,3 +90,44 @@ add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
 	}
 	return $result;
 }, 10, 3 );
+
+/**
+ * CORS: samo adresa frontenda (jezgra WordPressa inače odgovara bilo kojem `Origin`-u, uz credentials).
+ * Zamjena za `rest_send_cors_headers`; zahtjevi s tuđih adresa ne dobivaju nikakva CORS zaglavlja.
+ */
+add_action( 'rest_api_init', function () {
+	remove_filter( 'rest_pre_serve_request', 'rest_send_cors_headers' );
+	add_filter( 'rest_pre_serve_request', function ( $value ) {
+		$origin = get_http_origin();
+		$parts  = wp_parse_url( dogsitter_frontend_url() );
+		$allowed = ( $parts['scheme'] ?? 'https' ) . '://' . ( $parts['host'] ?? '' ) . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' );
+		if ( $origin && hash_equals( strtolower( $allowed ), strtolower( rtrim( $origin, '/' ) ) ) ) {
+			header( 'Access-Control-Allow-Origin: ' . esc_url_raw( $origin ) );
+			header( 'Access-Control-Allow-Methods: OPTIONS, GET, POST, PUT, PATCH, DELETE' );
+			header( 'Access-Control-Allow-Credentials: true' );
+			header( 'Vary: Origin', false );
+			header( 'Access-Control-Expose-Headers: X-WP-Total, X-WP-TotalPages, Link' );
+			header( 'Access-Control-Allow-Headers: Authorization, X-WP-Nonce, Content-Disposition, Content-MD5, Content-Type' );
+		}
+		return $value;
+	} );
+}, 15 );
+
+// XML-RPC nije potreban (dodatna površina za napade na lozinke).
+add_filter( 'xmlrpc_enabled', '__return_false' );
+
+/**
+ * Brisanje korisnika briše i njegove pse i upite (inače bi ostali osobni podaci bez vlasnika; GDPR).
+ */
+add_action( 'delete_user', function ( $user_id ) {
+	$ids = get_posts( array(
+		'post_type'   => array( 'dog', 'inquiry' ),
+		'post_status' => 'any',
+		'author'      => (int) $user_id,
+		'numberposts' => -1,
+		'fields'      => 'ids',
+	) );
+	foreach ( $ids as $id ) {
+		wp_delete_post( $id, true );
+	}
+} );

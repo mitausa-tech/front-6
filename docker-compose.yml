@@ -22,6 +22,7 @@ services:
       WORDPRESS_DB_NAME: wordpress
       JWT_AUTH_SECRET_KEY: ${JWT_AUTH_SECRET_KEY}
       # Razvoj: debug.log (u njemu su i "poslani" e-mailovi, vidi dogsitter-core/includes/mail.php)
+      DOGSITTER_FRONTEND_URL: ${DOGSITTER_FRONTEND_URL:-http://localhost:3000}
       WORDPRESS_DEBUG: "1"
       WORDPRESS_CONFIG_EXTRA: |
         define('WP_ENVIRONMENT_TYPE', 'local');

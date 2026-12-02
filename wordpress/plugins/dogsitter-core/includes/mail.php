@@ -17,7 +17,9 @@ add_filter( 'pre_wp_mail', function ( $return, $atts ) {
 
 /** Adresa frontenda (za linkove u e-mailovima). */
 function dogsitter_frontend_url() {
-	return untrailingslashit( apply_filters( 'dogsitter_frontend_url', 'http://localhost:3000' ) );
+	// U produkciji: DOGSITTER_FRONTEND_URL=https://<glavna domena> (okolina kontejnera).
+	$url = getenv( 'DOGSITTER_FRONTEND_URL' ) ?: 'http://localhost:3000';
+	return untrailingslashit( apply_filters( 'dogsitter_frontend_url', $url ) );
 }
 
 function dogsitter_send_mail( $to, $subject, $body ) {

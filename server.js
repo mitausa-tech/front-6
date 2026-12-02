@@ -25,6 +25,26 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const app = express();
 app.disable('x-powered-by');
+// Iza obrnutog proxyja (hosting) req.ip je adresa proxyja. TRUST_PROXY=1 (broj skokova) uključuje X-Forwarded-For;
+// ostaviti prazno ako se Node izravno izlaže internetu, inače se IP može lažirati.
+if (process.env.TRUST_PROXY) app.set('trust proxy', /^\d+$/.test(process.env.TRUST_PROXY) ? Number(process.env.TRUST_PROXY) : process.env.TRUST_PROXY);
+
+// Sigurnosna zaglavlja. CSP: skripte samo s iste domene (build bez inline skripti, vidi .env.production),
+// veze samo na istu domenu i na WordPress; stilovi smiju inline jer ih FullCalendar ubacuje.
+let wpOrigin = '';
+try { wpOrigin = new URL(process.env.REACT_APP_WORDPRESS_URL || 'http://localhost:8080').origin; } catch { /* nevaljan URL: bez dodatnog izvora */ }
+const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", `connect-src 'self' ${wpOrigin}`.trim(), "font-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
+app.use((req, res, next) => {
+  res.set({
+    'Content-Security-Policy': CSP,
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  });
+  if (process.env.NODE_ENV === 'production') res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  next();
+});
 app.use(express.json({ limit: '10kb' }));
 
 app.post('/api/contact', async (req, res) => {
@@ -88,7 +108,7 @@ app.use('/api', (err, req, res, next) => { // eslint-disable-line no-unused-vars
 const build = path.join(__dirname, 'build');
 app.use(express.static(build));
 app.use((req, res, next) => {
-  if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
+  if (!['GET', 'HEAD'].includes(req.method) || req.path.startsWith('/api/')) return next();
   res.sendFile(path.join(build, 'index.html'), (err) => err && next());
 });
 
