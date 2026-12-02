@@ -1,7 +1,7 @@
 <?php
 /**
  * E-mailovi (de-AT). Lokalno (WP_ENVIRONMENT_TYPE = local) se e-mail ne šalje nego upisuje u
- * wp-content/debug.log, jer plan još nema lokalni „mail catcher“ (KORACI, otvorene odluke).
+ * /tmp/wp-debug.log, jer plan još nema lokalni „mail catcher“ (KORACI, otvorene odluke).
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -67,3 +67,12 @@ add_action( 'set_object_terms', function ( $object_id, $terms, $tt_ids, $taxonom
 		. 'Details finden Sie in Ihrem Konto: ' . dogsitter_frontend_url() . "/konto/anfragen\n";
 	dogsitter_send_mail( $user->user_email, 'Ihre Anfrage: ' . $name, $body );
 }, 10, 6 );
+
+/** E-mail s linkom za novu lozinku (vrijedi 1 sat). */
+function dogsitter_send_reset_mail( $user, $token ) {
+	$link = dogsitter_frontend_url() . '/passwort-zuruecksetzen?token=' . rawurlencode( $token );
+	$body = "Hallo {$user->display_name},\n\n"
+		. "über diesen Link können Sie ein neues Passwort festlegen (gültig für 1 Stunde):\n\n{$link}\n\n"
+		. "Falls Sie das nicht angefordert haben, können Sie diese Nachricht ignorieren. Ihr Passwort bleibt unverändert.\n";
+	return dogsitter_send_mail( $user->user_email, 'Neues Passwort festlegen', $body );
+}
