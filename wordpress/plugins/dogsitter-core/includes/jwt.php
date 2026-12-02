@@ -73,3 +73,20 @@ add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
 	}
 	return $result;
 }, 5, 3 );
+
+/**
+ * Jednaki odgovor za sve neuspjele prijave: ne otkriva postoji li e-mail / korisničko ime
+ * (JWT dodatak inače razlikuje invalid_username, invalid_email i incorrect_password).
+ */
+add_filter( 'rest_post_dispatch', function ( $response, $server, $request ) {
+	if ( 'POST' !== $request->get_method() || '/jwt-auth/v1/token' !== strtolower( rtrim( $request->get_route(), '/' ) ) ) {
+		return $response;
+	}
+	$data = $response instanceof WP_HTTP_Response ? $response->get_data() : null;
+	$code = is_array( $data ) ? (string) ( $data['code'] ?? '' ) : '';
+	if ( in_array( $code, array( '[jwt_auth] invalid_username', '[jwt_auth] invalid_email', '[jwt_auth] incorrect_password' ), true ) ) {
+		$response->set_status( 403 );
+		$response->set_data( array( 'code' => 'invalid_credentials', 'message' => 'E-Mail-Adresse oder Passwort ist falsch.', 'data' => array( 'status' => 403 ) ) );
+	}
+	return $response;
+}, 10, 3 );

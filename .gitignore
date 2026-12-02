@@ -12,3 +12,6 @@ build/
 Thumbs.db
 npm-debug.log*
 debug.log
+
+# Privremene datoteke testova
+tests/.tmp/

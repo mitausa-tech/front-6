@@ -39,7 +39,7 @@ export const de = {
     free: 'kostenlos',
     needsMeetAndGreet: 'Nach dem Kennenlernen buchbar',
     arrival:
-      'Die Anfahrt bis 1 km ist im Preis enthalten. Für jeden weiteren Kilometer verrechne ich € 0,50 (eine Strecke).',
+      'Die Anfahrt bis 1 km ist im Preis enthalten. Für jeden weiteren Kilometer Entfernung verrechne ich € 0,50 je gefahrenem Kilometer, also für Hin- und Rückfahrt € 1,00 pro zusätzlichem Kilometer.',
     loadError: 'Die Leistungen konnten nicht geladen werden.',
   },
   contact: {
@@ -198,9 +198,7 @@ export const de = {
     network: 'Der Server ist nicht erreichbar. Bitte versuchen Sie es später erneut.',
     generic: 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.',
     byCode: {
-      '[jwt_auth] incorrect_password': 'E-Mail-Adresse oder Passwort ist falsch.',
-      '[jwt_auth] invalid_email': 'E-Mail-Adresse oder Passwort ist falsch.',
-      '[jwt_auth] invalid_username': 'E-Mail-Adresse oder Passwort ist falsch.',
+      invalid_credentials: 'E-Mail-Adresse oder Passwort ist falsch.',
       jwt_auth_invalid_token: 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
       email_not_verified: 'Bitte bestätigen Sie zuerst Ihre E-Mail-Adresse.',
       meet_and_greet_required: 'Zuerst ist ein Kennenlerntermin mit Meda nötig.',

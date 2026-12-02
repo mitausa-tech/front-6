@@ -1,0 +1,24 @@
+# Testovi (ručno pokretanje, lokalni stack)
+
+Preduvjeti: `docker compose up -d`, seed pokrenut (faza 4), `.env` popunjen. Testovi koriste e-mail adrese `*@test.invalid`
+i na kraju brišu sve što su stvorili. Admin lozinka se čita iz `.env` (nikad se ne ispisuje).
+
+| Skripta | Što provjerava | Pokretanje |
+| ------- | -------------- | ---------- |
+| `test-api.ps1` | faza 5: registracija, potvrda e-maila, JWT, pravila upita, zaštita REST-a, e-mailovi | `powershell -File tests\test-api.ps1` |
+| `test-reset-password.ps1` | „Passwort vergessen“, opoziv starih JWT-ova | `powershell -File tests\test-reset-password.ps1` |
+| `test-contact-server.mjs` | `server.js` (`/api/contact`) uz lažni Resend | `node tests/test-contact-server.mjs` (treba `npm run build`) |
+| `browser-public.mjs` | faza 7.1: javne stranice | dev server (`npm run web`), zatim `node tests/browser-public.mjs` |
+| `browser-account.mjs` | faza 7.2: registracija → upit → nova lozinka | isto |
+| `browser-dashboard.mjs` | faza 7.3 / kontrolna točka 7: cijeli tok kupac + vlasnica + kalendar | isto |
+
+Browser testovi koriste Edge (`EDGE_PATH` za drugu putanju) preko Chrome DevTools protokola i dev server na `:3000`
+(StrictMode je namjerno uključen).
+
+Čišćenje ako test pukne usred toka (briše testne korisnike i njihove pse/upite):
+
+```powershell
+docker run --rm --volumes-from atsiladidogsitter-wordpress-1 --network atsiladidogsitter_default --user 33:33 `
+  -v "${PWD}\tests:/seed" -e WORDPRESS_DB_HOST=db -e WORDPRESS_DB_USER=wordpress `
+  -e WORDPRESS_DB_PASSWORD=wordpress -e WORDPRESS_DB_NAME=wordpress wordpress:cli wp eval-file /seed/cleanup-test-users.php
+```

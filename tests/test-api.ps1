@@ -1,0 +1,256 @@
+﻿$ErrorActionPreference = 'Continue'
+$sp = Join-Path $PSScriptRoot '.tmp'   # privremene datoteke (u .gitignore)
+New-Item -ItemType Directory -Force $sp | Out-Null
+$root = Split-Path $PSScriptRoot -Parent
+$base = 'http://localhost:8080/wp-json'
+$rid = Get-Date -Format 'HHmmss'
+$script:fails = 0
+function Check($name, $ok, $detail = '') { if ($ok) { "PASS  $name  $detail" } else { $script:fails++; "FAIL  $name  $detail" } }
+
+function Req($method, $path, $token = $null, $body = $null) {
+  $out = Join-Path $sp 'resp.json'
+  $args = @('-s', '-o', $out, '-w', '%{http_code}', '-X', $method, "$base$path")
+  if ($token) { $args += @('-H', "Authorization: Bearer $token") }
+  if ($null -ne $body) {
+    $bf = Join-Path $sp 'body.json'
+    [System.IO.File]::WriteAllText($bf, ($body | ConvertTo-Json -Depth 6 -Compress), (New-Object System.Text.UTF8Encoding($false)))
+    $args += @('-H', 'Content-Type: application/json', '--data-binary', "@$bf")
+  }
+  $code = & curl.exe @args
+  $raw = Get-Content $out -Raw -Encoding UTF8
+  $json = $null; try { $json = $raw | ConvertFrom-Json } catch {}
+  [pscustomobject]@{ Code = [int]$code; Json = $json; Raw = $raw }
+}
+$wpBase = @('run','--rm','--volumes-from','atsiladidogsitter-wordpress-1','--network','atsiladidogsitter_default','--user','33:33','-v',"${sp}:/seed",'-e','WORDPRESS_DB_HOST=db','-e','WORDPRESS_DB_USER=wordpress','-e','WORDPRESS_DB_PASSWORD=wordpress','-e','WORDPRESS_DB_NAME=wordpress','wordpress:cli','wp')
+function Wp { docker @wpBase @args 2>&1 }
+function PhpRun($code) { [System.IO.File]::WriteAllText("$sp\run.php", "<?php`n$code", (New-Object System.Text.UTF8Encoding($false))); Wp eval-file /seed/run.php }
+function M($a, $b) { $r = @{}; foreach ($k in $a.Keys) { $r[$k] = $a[$k] }; foreach ($k in $b.Keys) { $r[$k] = $b[$k] }; $r }
+function Login($email, $pw) { Req POST '/jwt-auth/v1/token' $null @{ username = $email; password = $pw } }
+function LogToken($email) {
+  $log = docker exec atsiladidogsitter-wordpress-1 cat /tmp/wp-debug.log | Out-String
+  $m = [regex]::Matches($log, [regex]::Escape("An: $email") + '[\s\S]*?token=([0-9a-f]{64})')
+  if ($m.Count) { $m[$m.Count - 1].Groups[1].Value } else { $null }
+}
+function Payload($jwt) { $p = $jwt.Split('.')[1].Replace('-','+').Replace('_','/'); while ($p.Length % 4) { $p += '=' }; [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p)) | ConvertFrom-Json }
+
+Get-Content "$root\.env" | ForEach-Object { if ($_ -match '^WP_ADMIN_PASSWORD=(.*)$') { $adminPw = $Matches[1] } }
+$pwA = 'Test-Passwort-A1'; $pwB = 'Test-Passwort-B1'
+$emA = "a$rid@test.invalid"; $emB = "b$rid@test.invalid"
+
+"=== 5.3 registracija ==="
+$before = (Wp user list --format=count | Select-Object -Last 1)
+$r = Req POST '/dogsitter/v1/register' $null @{ email = "bot$rid@test.invalid"; password = 'x12345678'; name = 'Bot'; website = 'http://spam' }
+$after = (Wp user list --format=count | Select-Object -Last 1)
+Check 'honeypot: uspjeh, ali bez novog korisnika' ($r.Code -eq 200 -and $before -eq $after) "code=$($r.Code) users $before->$after"
+$r = Req POST '/dogsitter/v1/register' $null @{ email = 'nije-mail'; password = 'x12345678'; name = 'X' }
+Check 'neispravan e-mail' ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_email') "$($r.Code) $($r.Json.code)"
+$r = Req POST '/dogsitter/v1/register' $null @{ email = "short$rid@test.invalid"; password = 'kratko'; name = 'X' }
+Check 'prekratka lozinka' ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_password') "$($r.Code) $($r.Json.code)"
+$r = Req POST '/dogsitter/v1/register' $null @{ email = $emA; password = $pwA; name = 'Kunde Eins'; role = 'administrator' }
+Check 'registracija A (s pokusajem role=administrator)' ($r.Code -eq 200 -and $r.Json.success) "code=$($r.Code)"
+$r = Req POST '/dogsitter/v1/register' $null @{ email = $emB; password = $pwB; name = 'Kunde Zwei' }
+Check 'registracija B' ($r.Code -eq 200)
+$r = Req POST '/dogsitter/v1/register' $null @{ email = $emA; password = 'Drugi-Passwort-1'; name = 'Napadac' }
+Check 'ponovna registracija istog e-maila: isti generican odgovor' ($r.Code -eq 200 -and $r.Json.success)
+$rolesA = Wp user get $emA --field=roles
+Check 'uloga A je samo customer' ("$rolesA".Trim() -eq 'customer') "$rolesA"
+$tokA = LogToken $emA; $tokB = LogToken $emB
+Check 'link za potvrdu je u debug.logu' ($tokA -and $tokB)
+if ($tokA) {
+  Set-Content "$sp\tok.txt" $tokA -Encoding ascii
+  $res = PhpRun ('$t = trim(file_get_contents("/seed/tok.txt")); global $wpdb; $n = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE meta_value LIKE %s", "%" . $t . "%")); $h = $wpdb->get_var($wpdb->prepare("SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key=%s AND user_id=%d", "ds_verify_hash", get_user_by("email","' + $emA + '")->ID)); echo "plain=$n hashmatch=" . (hash_equals($h, hash("sha256", $t)) ? "yes" : "no");')
+  Check 'u bazi nema tokena u cistom obliku; spremljen je sha256 hash' ("$res" -match 'plain=0 hashmatch=yes') "$res"
+}
+
+"=== 5.2 JWT ==="
+$r = Login $emA $pwA
+Check 'prijava kupca A' ($r.Code -eq 200 -and $r.Json.token)
+$jA = $r.Json.token
+Check 'odgovor ima role=customer i email_verified=false' ($r.Json.role -eq 'customer' -and $r.Json.email_verified -eq $false) "role=$($r.Json.role) ev=$($r.Json.email_verified)"
+$pl = Payload $jA
+Check 'exp - iat = 604800 (7 dana)' (($pl.exp - $pl.iat) -eq 604800) "diff=$($pl.exp - $pl.iat)"
+$ro = Login 'admin' $adminPw
+$jO = $ro.Json.token
+Check 'admin: role=owner, email_verified=true' ($ro.Json.role -eq 'owner' -and $ro.Json.email_verified -eq $true) "role=$($ro.Json.role)"
+
+"=== 5.3 /me, potvrda ==="
+$r = Req GET '/dogsitter/v1/me' $jA
+Check '/me prije potvrde' ($r.Code -eq 200 -and $r.Json.email_verified -eq $false -and $r.Json.role -eq 'customer')
+$r = Req GET '/dogsitter/v1/me'
+Check '/me bez tokena = 401' ($r.Code -eq 401) "$($r.Code)"
+$r = Req POST '/dogsitter/v1/verify-email' $null @{ token = ('0' * 64) }
+Check 'verify s pogresnim tokenom = 400' ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_token')
+$r = Req POST '/dogsitter/v1/resend-verification' $jA
+Check 'resend odmah nakon registracije = 429' ($r.Code -eq 429) "$($r.Code)"
+
+"=== 5.4 test 1: e-mail nije potvrden ==="
+$svc = (Req GET '/wp/v2/service?per_page=20').Json
+$sid = @{}; foreach ($s in $svc) { $sid[$s.acf.service_key] = $s.id }
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA @{ dog_id = 1; service_id = $sid['MEET_AND_GREET']; start_at = '2027-03-01 10:00' }
+Check '#1 e-mail nepotvrden -> 403 email_not_verified' ($r.Code -eq 403 -and $r.Json.code -eq 'email_not_verified') "$($r.Code) $($r.Json.code)"
+
+$r = Req POST '/dogsitter/v1/verify-email' $null @{ token = $tokA }
+Check 'verify A' ($r.Code -eq 200)
+$r = Req POST '/dogsitter/v1/verify-email' $null @{ token = $tokA }
+Check 'ponovna upotreba tokena = 400' ($r.Code -eq 400)
+$r = Req POST '/dogsitter/v1/verify-email' $null @{ token = $tokB }
+$jA = (Login $emA $pwA).Json.token; $jB = (Login $emB $pwB).Json.token
+$r = Req GET '/dogsitter/v1/me' $jA
+Check '/me nakon potvrde: email_verified=true' ($r.Json.email_verified -eq $true)
+
+"=== 5.4 psi ==="
+$r = Req POST '/dogsitter/v1/my/dogs' $jA @{ name = 'Rex'; birth_year = 2020; breed = 'Mix'; sex = 'male'; neutered = $true; size = 'mittel'; vaccinated_until = '2027-05-01'; meet_and_greet_done = $true; compatible_with_meda = 'yes'; owner_notes = 'HACK' }
+Check 'kreiranje psa A1' ($r.Code -eq 201 -and $r.Json.name -eq 'Rex') "$($r.Code)"
+$dogA = $r.Json.id
+Check 'polja samo-owner su ignorirana pri POST' (-not $r.Json.meet_and_greet_done -and $r.Json.compatible_with_meda -eq 'pending') "mg=$($r.Json.meet_and_greet_done) c=$($r.Json.compatible_with_meda)"
+Check 'odgovor nema owner_notes' (-not ($r.Raw -match 'owner_notes'))
+$dogA2 = (Req POST '/dogsitter/v1/my/dogs' $jA @{ name = 'Luna'; sex = 'female' }).Json.id
+$dogB = (Req POST '/dogsitter/v1/my/dogs' $jB @{ name = 'Bello' }).Json.id
+$r = Req PUT "/dogsitter/v1/my/dogs/$dogA" $jA @{ breed = 'Labrador'; meet_and_greet_done = $true; compatible_with_meda = 'yes'; owner_notes = 'HACK2' }
+Check 'PUT vlastitog psa: breed se mijenja, owner polja ne' ($r.Code -eq 200 -and $r.Json.breed -eq 'Labrador' -and -not $r.Json.meet_and_greet_done) "$($r.Code)"
+$r = Req PUT "/dogsitter/v1/my/dogs/$dogA" $jB @{ breed = 'X' }
+Check 'PUT tudjeg psa = 404' ($r.Code -eq 404) "$($r.Code)"
+$r = Req PUT "/dogsitter/v1/my/dogs/$dogA" $jA @{ sex = 'cat' }
+Check 'nevaljan sex = 400' ($r.Code -eq 400)
+$r = Req GET '/dogsitter/v1/my/dogs' $jB
+Check 'B vidi samo svog psa' ($r.Json.Count -eq 1 -and $r.Json[0].id -eq $dogB)
+$r = Req GET '/dogsitter/v1/my/dogs' $jO
+Check 'owner (nije customer) na /my/dogs = 403' ($r.Code -eq 403)
+$r = Req GET '/dogsitter/v1/my/dogs'
+Check 'anonimno /my/dogs = 401' ($r.Code -eq 401)
+
+"=== owner priprema: upoznavanje za A1, owner_notes, neradni dan ==="
+PhpRun "update_field('field_meet_and_greet_done', 1, $dogA); update_field('field_compatible_with_meda', 'yes', $dogA); update_field('field_owner_notes', 'TAJNA-BILJESKA', $dogA); echo 'ok';" | Out-Null
+$r = Req POST '/wp/v2/day_off' $jO @{ title = 'Test frei'; status = 'publish'; acf = @{ date_from = '2027-03-20'; date_to = '2027-03-22' } }
+Check 'owner stvara day_off preko REST-a (status mora biti private)' ($r.Code -eq 201 -and $r.Json.status -eq 'private') "$($r.Code) status=$($r.Json.status) from=$($r.Json.acf.date_from)"
+$dayOffId = $r.Json.id
+$r = Req GET '/dogsitter/v1/my/dogs' $jA
+$d = $r.Json | Where-Object { $_.id -eq $dogA }
+Check 'kupac vidi meet_and_greet_done=true, ali nikad owner_notes' ($d.meet_and_greet_done -eq $true -and -not ($r.Raw -match 'owner_notes|TAJNA'))
+
+"=== 5.4 POST /my/inquiries ==="
+$ok = @{ dog_id = $dogA; service_id = $sid['WALK']; start_at = '2027-03-01 10:00'; end_at = '2027-03-01 11:00'; message = 'Hallo' }
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ dog_id = $dogB })
+Check '#2 pas drugog kupca -> odbijeno (400 invalid_dog)' ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_dog') "$($r.Code) $($r.Json.code)"
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ service_id = 999999 })
+Check '#3a nepostojeca usluga -> odbijeno' ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_service') "$($r.Code) $($r.Json.code)"
+PhpRun "update_field('field_is_active', 0, $($sid['VET_VISIT'])); echo 'ok';" | Out-Null
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ service_id = $sid['VET_VISIT'] })
+Check '#3b neaktivna usluga -> odbijeno' ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_service') "$($r.Code) $($r.Json.code)"
+PhpRun "update_field('field_is_active', 1, $($sid['VET_VISIT'])); echo 'ok';" | Out-Null
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ dog_id = $dogA2 })
+Check '#4 pas bez upoznavanja, usluga WALK -> 409 meet_and_greet_required' ($r.Code -eq 409 -and $r.Json.code -eq 'meet_and_greet_required') "$($r.Code) $($r.Json.code)"
+PhpRun "update_field('field_meet_and_greet_done', 1, $dogA2); update_field('field_compatible_with_meda', 'no', $dogA2); echo 'ok';" | Out-Null
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ dog_id = $dogA2 })
+Check '#4b upoznato, ali compatible=no -> 409' ($r.Code -eq 409 -and $r.Json.code -eq 'meet_and_greet_required')
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ dog_id = $dogA2; service_id = $sid['MEET_AND_GREET'] })
+Check '#4c MEET_AND_GREET za psa bez upoznavanja je dopusten' ($r.Code -eq 201) "$($r.Code) $($r.Json.code)"
+$mgInq = $r.Json.id
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ start_at = '2026-01-01 10:00'; end_at = '2026-01-01 11:00' })
+Check '#5a datum u proslosti -> odbijeno' ($r.Code -eq 400 -and $r.Json.code -eq 'dates_in_past') "$($r.Code) $($r.Json.code)"
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ start_at = 'sutra' })
+Check '#5b nevaljan datum -> odbijeno' ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_dates')
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ start_at = '2027-03-05 10:00'; end_at = '2027-03-04 10:00' })
+Check '#5c kraj prije pocetka -> odbijeno' ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_dates')
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ start_at = '2027-03-21 10:00'; end_at = '2027-03-21 11:00' })
+Check '#5d neradni dan -> odbijeno (409 day_off)' ($r.Code -eq 409 -and $r.Json.code -eq 'day_off') "$($r.Code) $($r.Json.code)"
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA (M $ok @{ start_at = '2027-03-19 10:00'; end_at = '2027-03-23 10:00' })
+Check '#5e raspon koji pokriva neradni dan -> odbijeno' ($r.Code -eq 409 -and $r.Json.code -eq 'day_off')
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA $ok
+Check '#6 ispravan upit -> 201' ($r.Code -eq 201) "$($r.Code) $($r.Json.code)"
+$inq = $r.Json
+Check '#6 status=neu, price_cents_snapshot=1800' ($inq.status -eq 'neu' -and $inq.price_cents_snapshot -eq 1800) "status=$($inq.status) snap=$($inq.price_cents_snapshot)"
+$post = (Wp post get $inq.id --field=post_status | Select-Object -Last 1)
+Check '#6 post_status u bazi = private' ("$post".Trim() -eq 'private') "$post"
+Check '#6 odgovor nema owner_note' (-not ($r.Raw -match 'owner_note'))
+$r = Req GET '/dogsitter/v1/my/inquiries' $jB
+Check 'B ne vidi upite od A' ($r.Json.Count -eq 0)
+$r = Req GET '/dogsitter/v1/my/inquiries' $jA
+Check 'A vidi svoja 2 upita' ($r.Json.Count -eq 2) "n=$($r.Json.Count)"
+
+"=== 5.1 zastita s tokenom kupca (kupac sad ima privatnog psa i upit) ==="
+$u = Req GET '/wp/v2/inquiry' $jA
+Check 'kupac GET /wp/v2/inquiry -> []' ($u.Code -eq 200 -and $u.Raw.Trim() -eq '[]') "$($u.Code) $($u.Raw.Substring(0,[Math]::Min(40,$u.Raw.Length)))"
+$u = Req GET '/wp/v2/dog' $jA
+Check 'kupac GET /wp/v2/dog -> []' ($u.Code -eq 200 -and $u.Raw.Trim() -eq '[]')
+$u = Req GET '/wp/v2/inquiry?status=private' $jA
+Check 'kupac GET /wp/v2/inquiry?status=private -> odbijeno, bez podataka' ($u.Code -in 400,401,403 -and -not ($u.Raw -match 'price_cents')) "$($u.Code)"
+$u = Req GET "/wp/v2/inquiry/$($inq.id)" $jA
+Check 'kupac GET vlastitog upita preko /wp/v2 -> 403' ($u.Code -eq 403) "$($u.Code)"
+$u = Req GET "/wp/v2/dog/$dogA" $jA
+Check 'kupac GET vlastitog psa preko /wp/v2 -> 403 (nema owner_notes)' ($u.Code -eq 403 -and -not ($u.Raw -match 'TAJNA')) "$($u.Code)"
+$u = Req POST '/wp/v2/dog' $jA @{ title = 'X'; status = 'publish' }
+Check 'kupac POST /wp/v2/dog -> odbijeno' ($u.Code -eq 403) "$($u.Code)"
+$u = Req PUT "/wp/v2/dog/$dogA" $jA @{ title = 'Hack' }
+Check 'kupac PUT /wp/v2/dog/{id} -> odbijeno' ($u.Code -eq 403) "$($u.Code)"
+$u = Req DELETE "/wp/v2/inquiry/$($inq.id)" $jA
+Check 'kupac DELETE /wp/v2/inquiry/{id} -> odbijeno' ($u.Code -eq 403) "$($u.Code)"
+$u = Req GET '/wp/v2/day_off' $jA
+Check 'kupac GET /wp/v2/day_off -> []' ($u.Raw.Trim() -eq '[]')
+foreach ($p in '/wp/v2/users', '/wp/v2/Users', '/wp/v2/users/me', '/wp/v2/USERS/1') {
+  $u = Req GET $p $jA; Check "kupac GET $p -> 403" ($u.Code -eq 403) "$($u.Code)"
+}
+$rr = & curl.exe -s -o NUL -w '%{http_code}' -H "Authorization: Bearer $jA" 'http://localhost:8080/?rest_route=/wp/v2/users'
+Check 'kupac ?rest_route=/wp/v2/users -> 403' ($rr -eq '403') "$rr"
+$u = Req POST '/wp/v2/users/me' $jA @{ email = "evil$rid@test.invalid" }
+Check 'kupac POST /wp/v2/users/me (promjena e-maila) -> 403' ($u.Code -eq 403) "$($u.Code)"
+$u = Req POST '/wp/v2/users/me' $jA @{ roles = @('administrator') }
+Check 'kupac POST /wp/v2/users/me (roles) -> 403' ($u.Code -eq 403) "$($u.Code)"
+$emailNow = (Wp user get $emA --field=user_email | Select-Object -Last 1)
+Check 'e-mail kupca nije promijenjen' ("$emailNow".Trim() -eq $emA)
+foreach ($p in '/wp/v2/users', '/wp/v2/Users', '/wp/v2/users/1') {
+  $u = Req GET $p; Check "anonimno GET $p -> 401" ($u.Code -eq 401) "$($u.Code)"
+}
+foreach ($p in 'dog', 'inquiry', 'day_off') { $u = Req GET "/wp/v2/$p"; Check "anonimno GET /wp/v2/$p -> []" ($u.Raw.Trim() -eq '[]') }
+$u = Req GET "/wp/v2/inquiry/$($inq.id)"; Check 'anonimno GET /wp/v2/inquiry/{id} -> 401' ($u.Code -eq 401) "$($u.Code)"
+$u = Req POST '/wp/v2/inquiry' $null @{ title = 'x' }; Check 'anonimno POST /wp/v2/inquiry -> 401' ($u.Code -eq 401) "$($u.Code)"
+$u = Req GET '/wp/v2/users' $jO; Check 'admin GET /wp/v2/users -> 200' ($u.Code -eq 200)
+$u = Req GET '/wp/v2/inquiry?status=private' $jO; Check 'admin vidi privatne upite' ($u.Code -eq 200 -and $u.Json.Count -ge 2) "n=$($u.Json.Count)"
+$aa = & curl.exe -s -o NUL -w '%{http_code}' 'http://localhost:8080/?author=1'
+Check '/?author=1 ne otkriva autora (nije 301/302)' ($aa -notin '301', '302') "$aa"
+$wa = & curl.exe -s -o NUL -w '%{http_code}' -H "Authorization: Bearer $jA" 'http://localhost:8080/wp-admin/'
+Check 'wp-admin sa JWT-om kupca nije dostupan (nema sesije -> preusmjeravanje na login)' ($wa -in '302', '301') "$wa"
+
+"=== otkazivanje ==="
+$r = Req POST "/dogsitter/v1/my/inquiries/$($inq.id)/cancel" $jB
+Check 'B otkazuje upit od A -> 404' ($r.Code -eq 404) "$($r.Code)"
+$r = Req POST "/dogsitter/v1/my/inquiries/$($inq.id)/cancel" $jA
+Check 'A otkazuje svoj upit -> storniert' ($r.Code -eq 200 -and $r.Json.status -eq 'storniert') "$($r.Code) $($r.Json.status)"
+$r = Req POST "/dogsitter/v1/my/inquiries/$($inq.id)/cancel" $jA
+Check 'ponovno otkazivanje -> 409' ($r.Code -eq 409)
+
+"=== 5.5 e-mailovi + dostupnost ==="
+$log = docker exec atsiladidogsitter-wordpress-1 cat /tmp/wp-debug.log | Out-String
+Check 'e-mail vlasnici za novi upit u logu' ($log -match 'Betreff: Neue Anfrage')
+$st = (Req GET '/wp/v2/inquiry_status' $jO).Json
+$conf = ($st | Where-Object { $_.slug -eq 'bestaetigt' }).id
+$r = Req POST "/wp/v2/inquiry/$mgInq" $jO @{ inquiry_status = @($conf) }
+Check 'owner mijenja status upita (REST)' ($r.Code -eq 200) "$($r.Code)"
+$log = docker exec atsiladidogsitter-wordpress-1 cat /tmp/wp-debug.log | Out-String
+Check 'e-mail kupcu pri promjeni statusa u logu' ($log -match [regex]::Escape("An: $emA") + '[^\n]*Betreff: Ihre Anfrage')
+$r = Req GET '/dogsitter/v1/availability?from=2027-03-01&to=2027-03-31'
+Check 'availability: neradni dani' ($r.Code -eq 200 -and ($r.Json.days_off -join ',') -eq '2027-03-20,2027-03-21,2027-03-22') "$($r.Json.days_off -join ',')"
+Check 'availability: potvrdjeni termin' (($r.Json.booked -join ',') -eq '2027-03-01') "$($r.Json.booked -join ',')"
+Check 'availability: samo ocekivani kljucevi, bez osobnih podataka' ((($r.Json.PSObject.Properties.Name | Sort-Object) -join ',') -eq 'booked,days_off,from,to' -and -not ($r.Raw -match 'test\.invalid|Rex|Kunde|"id"'))
+$r = Req GET '/dogsitter/v1/availability?from=2027-03-01&to=2029-01-01'; Check 'availability: prevelik raspon = 400' ($r.Code -eq 400)
+$r = Req GET '/dogsitter/v1/availability?from=bla&to=x'; Check 'availability: nevaljan = 400' ($r.Code -eq 400)
+
+"=== ciscenje ==="
+foreach ($e in $emA, $emB) { $uid = (Wp user get $e --field=ID | Select-Object -Last 1); foreach ($pt in 'dog','inquiry') { $ids = Wp post list --post_type=$pt --post_status=any --author=$uid --format=ids | Select-Object -Last 1; if ($ids -match '\d') { Wp post delete ($ids -split ' ') --force | Out-Null } } }
+Wp user delete (Wp user get $emA --field=ID | Select-Object -Last 1) (Wp user get $emB --field=ID | Select-Object -Last 1) --yes | Out-Null
+Wp post delete $dayOffId --force | Out-Null
+$left = 0; foreach ($pt in 'dog','inquiry','day_off') { $left += [int](Wp post list --post_type=$pt --post_status=any --format=count | Select-Object -Last 1) }
+Check 'nema preostalih probnih zapisa (dog/inquiry/day_off)' ("$left".Trim() -eq '0') "left=$left"
+$s = (Req GET '/wp/v2/service?per_page=20').Json
+Check 'usluge: 6 komada, cijene netaknute' ($s.Count -eq 6 -and (($s | Sort-Object { $_.acf.sort_order } | ForEach-Object { $_.acf.price_cents }) -join ',') -eq '0,1800,3500,4500,2000,3000')
+foreach ($p in 'dog', 'inquiry', 'day_off') { $u = Req GET "/wp/v2/$p"; Check "anonimno /wp/v2/$p opet []" ($u.Raw.Trim() -eq '[]') }
+"=== jednake greske prijave ==="
+$l1 = Login "nepostoji$rid@test.invalid" 'x'
+$l2 = Login 'admin' 'kriva-lozinka-xyz'
+$l3 = Login "nepostoji$rid" 'x'
+Check 'prijava: nepoznati e-mail, krivi admin-password i nepoznato ime daju isti odgovor' ($l1.Code -eq 403 -and $l1.Raw -eq $l2.Raw -and $l2.Raw -eq $l3.Raw -and $l1.Json.code -eq 'invalid_credentials') $l1.Raw
+
+"=== UKUPNO NEUSPJEHA: $script:fails ==="
+
+
+
