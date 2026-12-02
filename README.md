@@ -9,6 +9,7 @@ dashboard za vlasnicu. **WordPress** (Docker, ACF, JWT, dodatak `dogsitter-core`
 | Dokument | Sadržaj |
 | -------- | ------- |
 | [docs/PLAN.md](docs/PLAN.md) | Plan, odluke, API, tok rezervacije (poglavlje 5) |
+| [docs/PLAN.md#6](docs/PLAN.md) | Poglavlje 6: vizualni dizajn, paleta, fontovi, tablica za zamjenu slika |
 | [docs/KORACI.md](docs/KORACI.md) | Zapis provedenih koraka po fazama i otvorene odluke |
 | [docs/OBJAVA.md](docs/OBJAVA.md) | A: kontrolna lista za produkciju. B: pitanja za odvjetnika i poreznog savjetnika |
 | [tests/README.md](tests/README.md) | Testovi i kako ih pokrenuti |
@@ -31,3 +32,8 @@ npm start                        # Vite :3000 + server.js :3001 (/api se proxyja
 
 Napomene: `VITE_WORDPRESS_URL` ulazi u build i u CSP; sve s prefiksom `VITE_` je javno. Ovisnosti: ESLint je na verziji 9
 jer `eslint-plugin-react` još ne podržava 10. `npm audit`: 0 ranjivosti.
+
+## Izgled (kratko)
+
+Bootstrap 5 preoblikovan Sass varijablama: stilovi su u `src/styles/` (`_variables.scss`, `_components.scss`, `main.scss`), fontovi Fredoka + Nunito dolaze lokalno (`@fontsource-variable`, bez CDN-a zbog CSP-a).
+Slike su privremeni SVG placeholderi u `src/assets/images/placeholders/`; zamjena pravim fotografijama i tablica slotova: [docs/PLAN.md, poglavlje 6](docs/PLAN.md).

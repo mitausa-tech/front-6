@@ -15,6 +15,7 @@
 1. [O projektu](#1-o-projektu)
 2. [Tehnologije (dev stack)](#2-tehnologije-dev-stack)
 5. [Tok rezervacije s obaveznim upoznavanjem](#5-tok-rezervacije-s-obaveznim-upoznavanjem)
+6. [Vizualni dizajn](#6-vizualni-dizajn-toplo-i-prirodno)
 
 > Redoslijed izrade, korak po korak: [`KORACI.md`](KORACI.md).
 
@@ -512,3 +513,52 @@ Kalendar prikazuje samo `bestaetigt`. Slobodni dani prikazuju se kao pozadina i 
 Kupac vidi samo svoje pse i upite (tuđi zapis daje `404`). Polja „samo vlasnica“ (`meet_and_greet_done`, `compatible_with_meda`, `owner_notes`, `owner_note`)
 kupac ne može mijenjati niti čitati u napomenama. Javni `/availability` vraća samo datume (slobodni dani i zauzeti dani), bez imena i ID-jeva.
 Brisanje korisnika briše i njegove pse i upite ★ (vidi [`OBJAVA.md`](OBJAVA.md) (dio B), rok čuvanja).
+
+## 6. Vizualni dizajn („toplo i prirodno“)
+
+Odluke: svijetla tema (bez dark moda), zaobljeni oblici, krem pozadina, zelena + terakota. Bootstrap 5 ostaje, ali se **preoblikuje preko Sass varijabli**
+(`src/styles/_variables.scss`), a ne inline stilovima. Ne mijenjaju se logika, API pozivi ni rute; klase koje testovi koriste (`.alert-danger`, `.card`, `tr`, `form button`, `.fc-*`) su zadržane.
+
+### 6.1 Paleta (kontrast prema krem pozadini #fbf6ec, WCAG AA)
+
+| Uloga | Boja | Kontrast |
+| ----- | ---- | -------- |
+| Tekst (ink) | `#2b2a26` | 13,3 : 1 |
+| Sekundarni tekst | `#6b665c` | 5,3 : 1 |
+| Primarna (šuma) | `#2f5d46`, hover `#234836` | 7,0 : 1; bijeli tekst na njoj 7,6 : 1 |
+| Akcent (terakota) | `#b4492b`, hover `#983b21` | 5,0 : 1; bijeli tekst na njoj 5,4 : 1 |
+| Pozadine | krem `#fbf6ec`, šalvija `#e3ede4`, pijesak (rubovi) `#e7dcc8`, marelica `#f2c9a5` (samo dekor) | n/a |
+
+Glavni poziv na akciju (`.btn-accent`) je terakota, ostalo je zeleno. Fokus: terakota obrub 3 px s odmakom, svuda (`:focus-visible`).
+
+### 6.2 Fontovi i gdje su stilovi
+
+- Naslovi **Fredoka**, tekst **Nunito**: paketi `@fontsource-variable/fredoka` i `@fontsource-variable/nunito` (lokalni woff2 u buildu, CSP `font-src 'self'` prolazi, nema CDN-a).
+- Stilovi: `src/styles/main.scss` (uvozi samo potrebne Bootstrap dijelove), `_variables.scss` (paleta, radijusi, fontovi), `_components.scss` (zaglavlje, hamburger, podnožje, hero, kartice, kalendar…). `sass` je devDependency; `vite.config.js` utišava poznata `@import` upozorenja Bootstrapa 5.
+- Hamburger izbornik (ispod 768 px) je React stanje u `Layout.jsx` (bez Bootstrap JS-a), s `aria-expanded`/`aria-controls`; zatvara se nakon klika na vezu. Link „Zum Inhalt springen“ je prvi element.
+- `prefers-reduced-motion` je poštovan (animacije se gase). Nema `text-transform` u CSS-u (testovi čitaju `innerText`).
+
+### 6.3 Slike i njihova zamjena
+
+Sve slike su **lokalni SVG placeholderi** u `src/assets/images/placeholders/` (apstraktne ilustracije, ne fotografije). Karta slotova je `src/assets/images/slots.js`,
+komponenta je `src/components/Picture.jsx` (fiksni `aspect-ratio` + `object-fit: cover`, `width`/`height`, `loading="lazy"` osim hero/logo). Alt tekstovi su u `src/i18n/de-AT.js` (`de.images`);
+slike usluga i prazna stanja su dekorativne (`alt=""`).
+
+**Kako zamijeniti:** stavite pravu sliku u tu mapu i u `slots.js` promijenite jedan `import` (npr. `./placeholders/hero.svg` → `./real/hero.webp`), te po potrebi `width`/`height`/`ratio`. Alt tekst promijenite u `de.images` (ukloniti „(Platzhalter)“).
+
+| Slot | Datoteka (placeholder) | Preporučena veličina / format | Omjer | Gdje se koristi |
+| ---- | ---------------------- | ----------------------------- | ----- | --------------- |
+| `logo` | `logo.svg` | SVG (ili PNG 256×256); mora raditi u krugu | 1 : 1 | zaglavlje, podnožje |
+| `hero` | `hero.svg` | 1600×1200 WebP/AVIF + JPEG, ≤ 200 kB | 4 : 3 | Početna (iznad pregiba, `eager`) |
+| `meda` | `meda.svg` | 800×800 WebP + JPEG, ≤ 100 kB (izrezuje se u krug) | 1 : 1 | Početna, „Das ist Meda“ |
+| `owner` | `owner.svg` | 800×800 WebP + JPEG, ≤ 100 kB | 1 : 1 | Kontakt (samo od 768 px širine) |
+| `service-MEET_AND_GREET` | `service-meetgreet.svg` | 1200×800 WebP + JPEG, ≤ 120 kB | 3 : 2 | Leistungen, kartica |
+| `service-WALK` | `service-gassi.svg` | isto | 3 : 2 | Leistungen |
+| `service-DAY_CARE` | `service-tagesbetreuung.svg` | isto | 3 : 2 | Leistungen |
+| `service-OVERNIGHT` | `service-uebernachtung.svg` | isto | 3 : 2 | Leistungen |
+| `service-HOME_VISIT` | `service-hausbesuch.svg` | isto | 3 : 2 | Leistungen |
+| `service-VET_VISIT` | `service-tierarzt.svg` | isto | 3 : 2 | Leistungen |
+| `empty-dogs` | `empty-dogs.svg` | 800×533 WebP (ili ostaviti SVG) | 3 : 2 | Meine Hunde (prazno stanje) |
+| `empty-inquiries` | `empty-inquiries.svg` | 800×533 WebP (ili ostaviti SVG) | 3 : 2 | Meine Anfragen (prazno stanje) |
+
+Savjeti: fotografije izvesti u WebP (kvaliteta ~80) ili AVIF s JPEG rezervom (`<picture>` se može dodati u `Picture.jsx` na jednom mjestu); na hero slici glavni motiv držati u sredini jer se na mobitelu rubovi režu. Novi ključ usluge u WordPressu dobiva sliku dodavanjem slota `service-<KEY>` u `slots.js` (bez njega kartica nema sliku).
