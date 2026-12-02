@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { de } from '../../i18n/de-AT';
 
-// Obrazac šalje na /api/contact (server.js i Resend dolaze u fazi 8; do tada je odgovor greška).
+// Obrazac šalje na /api/contact (server.js → Resend). U razvoju CRA proxy preusmjerava na :3001.
 export default function Contact() {
   const [form, setForm] = useState({ name: '', email: '', message: '', website: '' });
-  const [status, setStatus] = useState('idle'); // idle | sending | sent | failed
+  const [status, setStatus] = useState('idle'); // idle | sending | sent | failed | limited | invalid
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
   const handleSubmit = async (event) => {
@@ -16,7 +16,7 @@ export default function Contact() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
-      setStatus(response.ok ? 'sent' : 'failed');
+      setStatus(response.ok ? 'sent' : response.status === 429 ? 'limited' : response.status === 400 ? 'invalid' : 'failed');
     } catch {
       setStatus('failed');
     }
@@ -49,9 +49,9 @@ export default function Contact() {
             <div style={{ position: 'absolute', left: '-9999px' }} aria-hidden="true">
               <input tabIndex={-1} autoComplete="off" value={form.website} onChange={set('website')} />
             </div>
-            {status === 'failed' && (
+            {['failed', 'limited', 'invalid'].includes(status) && (
               <div className="alert alert-danger" role="alert">
-                {de.contact.failed}
+                {status === 'limited' ? de.contact.limited : status === 'invalid' ? de.contact.invalid : de.contact.failed}
               </div>
             )}
             <button className="btn btn-primary" disabled={status === 'sending'}>

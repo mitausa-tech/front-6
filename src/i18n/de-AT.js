@@ -52,6 +52,8 @@ export const de = {
     submitting: 'Wird gesendet …',
     sent: 'Danke für Ihre Nachricht. Ich melde mich bald bei Ihnen.',
     failed: 'Die Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es später erneut.',
+    limited: 'Zu viele Nachrichten. Bitte versuchen Sie es später erneut.',
+    invalid: 'Bitte prüfen Sie Ihre Eingaben.',
   },
   legal: {
     pending: 'Dieser Text wird noch ergänzt.',

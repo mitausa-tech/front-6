@@ -300,6 +300,7 @@ Redoslijed: javne, zatim račun, zatim nadzorna ploča.
   Select-String -Path build\static\js\*.js -Pattern "STVARNA_VRIJEDNOST_RESEND_KLJUCA" -SimpleMatch
   ```
   Očekivano: nema pogodaka. (Traži se stvarna vrijednost iz `.env`, ne općeniti niz. Varijabla bez prefiksa `REACT_APP_` ionako nikad ne ulazi u build, pa ova provjera pokazuje da je ključ ostao samo na serveru.)
+- **Napomena (provedeno):** u razvoju `src/setupProxy.js` preusmjerava `/api` na `:3001` (polje `proxy` u `package.json` ruši CRA dev server). Dok `RESEND_API_KEY` i `CONTACT_EMAIL` nisu u `.env`, `/api/contact` odgovara `503`.
 - **Tko:** Sonnet.
 
 ---
