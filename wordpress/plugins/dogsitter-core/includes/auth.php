@@ -111,7 +111,7 @@ add_action( 'rest_api_init', function () {
 			$user = wp_get_current_user();
 			return array(
 				'id'             => $user->ID,
-				'display_name'   => $user->display_name,
+				'display_name'   => dogsitter_plain( $user->display_name ),
 				'email'          => $user->user_email,
 				'role'           => dogsitter_plan_role( $user ),
 				'email_verified' => dogsitter_email_verified( $user ),

@@ -10,6 +10,14 @@ function dogsitter_error( $code, $message, $status ) {
 	return new WP_Error( $code, $message, array( 'status' => $status ) );
 }
 
+/**
+ * Tekst iz baze u običan tekst. WordPress sprema `&` kao `&amp;` u naslovima (kupci nemaju pravo `unfiltered_html`)
+ * i u imenima korisnika (uvijek). API i e-mailovi vraćaju običan tekst; React ga ionako escapea.
+ */
+function dogsitter_plain( $text ) {
+	return html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+}
+
 /** Je li korisnik kupac (uloga `customer`)? Uloga se čita samo iz baze, nikad iz zahtjeva. */
 function dogsitter_is_customer( $user_id = 0 ) {
 	$user = $user_id ? get_userdata( $user_id ) : wp_get_current_user();

@@ -19,6 +19,20 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/password.php';
 require_once __DIR__ . '/includes/customer-api.php';
 
+// Vremenska zona stranice: Europe/Vienna, ako vlasnica nije sama odabrala drugu (WordPress je zadano postavlja na UTC).
+// Termini se unose kao zidno vrijeme u Austriji, a „početak mora biti u budućnosti“ uspoređuje se s trenutnim vremenom stranice.
+add_filter( 'option_timezone_string', function ( $zone ) {
+	// Zaštita od rekurzije: WordPress sam čita `timezone_string` kad se čita `gmt_offset` (pre_option_gmt_offset).
+	static $reading_offset = false;
+	if ( '' !== $zone || $reading_offset ) {
+		return $zone;
+	}
+	$reading_offset = true;
+	$offset         = (float) get_option( 'gmt_offset' ); // ručno odabran pomak (npr. UTC+2) se poštuje
+	$reading_offset = false;
+	return 0.0 === $offset ? 'Europe/Vienna' : $zone;
+} );
+
 add_filter( 'acf/settings/save_json', function () {
 	return DOGSITTER_ACF_JSON_DIR;
 } );

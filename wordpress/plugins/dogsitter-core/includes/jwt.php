@@ -14,8 +14,9 @@ function dogsitter_email_verified( $user ) {
 }
 
 add_filter( 'jwt_auth_token_before_dispatch', function ( $data, $user ) {
-	$data['role']           = dogsitter_plan_role( $user );
-	$data['email_verified'] = dogsitter_email_verified( $user );
+	$data['user_display_name'] = dogsitter_plain( $user->display_name );
+	$data['role']              = dogsitter_plan_role( $user );
+	$data['email_verified']    = dogsitter_email_verified( $user );
 	return $data;
 }, 10, 2 );
 

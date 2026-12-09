@@ -36,7 +36,7 @@ function dogsitter_dog_out( $post ) {
 	$size = wp_get_object_terms( $post->ID, 'dog_size', array( 'fields' => 'slugs' ) );
 	return array(
 		'id'                   => $post->ID,
-		'name'                 => $post->post_title,
+		'name'                 => dogsitter_plain( $post->post_title ),
 		'birth_year'           => ( $v = get_field( 'birth_year', $post->ID ) ) ? (int) $v : null,
 		'breed'                => (string) get_field( 'breed', $post->ID ),
 		'sex'                  => (string) get_field( 'sex', $post->ID ),
@@ -56,7 +56,7 @@ function dogsitter_dog_customer_data( $post_id ) {
 	unset( $data['id'], $data['meet_and_greet_done'], $data['compatible_with_meda'] );
 	// Drukčiji prijelomi redaka, rubni razmaci ili HTML entiteti (npr. nakon izmjene u wp-adminu) nisu izmjena.
 	return array_map( function ( $v ) {
-		return is_string( $v ) ? trim( str_replace( "\r\n", "\n", html_entity_decode( $v, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) : $v;
+		return is_string( $v ) ? trim( str_replace( "\r\n", "\n", dogsitter_plain( $v ) ) ) : $v;
 	}, $data );
 }
 
@@ -95,12 +95,20 @@ function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
 			return dogsitter_error( 'invalid_name', 'Bitte geben Sie einen Namen an (max. 60 Zeichen).', 400 );
 		}
 	}
-	if ( $has( 'birth_year' ) && '' !== $p['birth_year'] && null !== $p['birth_year'] ) {
-		$y = (int) $p['birth_year'];
-		if ( $y < 1990 || $y > (int) gmdate( 'Y' ) ) {
-			return dogsitter_error( 'invalid_birth_year', 'Ungültiges Geburtsjahr.', 400 );
+	// Prazna vrijednost briše neobavezno polje (godina, cijepljenje, veličina); izostavljeno polje ostaje kako jest.
+	$is_empty = function ( $k ) use ( $p ) {
+		return '' === $p[ $k ] || null === $p[ $k ];
+	};
+	if ( $has( 'birth_year' ) ) {
+		if ( $is_empty( 'birth_year' ) ) {
+			$fields['field_birth_year'] = '';
+		} else {
+			$y = (int) $p['birth_year'];
+			if ( $y < 1990 || $y > (int) gmdate( 'Y' ) ) {
+				return dogsitter_error( 'invalid_birth_year', 'Ungültiges Geburtsjahr.', 400 );
+			}
+			$fields['field_birth_year'] = $y;
 		}
-		$fields['field_birth_year'] = $y;
 	}
 	if ( $has( 'breed' ) ) {
 		$fields['field_breed'] = mb_substr( sanitize_text_field( (string) $p['breed'] ), 0, 80 );
@@ -114,12 +122,16 @@ function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
 	if ( $has( 'neutered' ) ) {
 		$fields['field_neutered'] = filter_var( $p['neutered'], FILTER_VALIDATE_BOOLEAN ) ? 1 : 0;
 	}
-	if ( $has( 'vaccinated_until' ) && '' !== $p['vaccinated_until'] && null !== $p['vaccinated_until'] ) {
-		$d = DateTimeImmutable::createFromFormat( '!Y-m-d', (string) $p['vaccinated_until'] );
-		if ( ! $d || $d->format( 'Y-m-d' ) !== $p['vaccinated_until'] ) {
-			return dogsitter_error( 'invalid_date', 'Ungültiges Datum (JJJJ-MM-TT).', 400 );
+	if ( $has( 'vaccinated_until' ) ) {
+		if ( $is_empty( 'vaccinated_until' ) ) {
+			$fields['field_vaccinated_until'] = '';
+		} else {
+			$d = DateTimeImmutable::createFromFormat( '!Y-m-d', (string) $p['vaccinated_until'] );
+			if ( ! $d || $d->format( 'Y-m-d' ) !== $p['vaccinated_until'] ) {
+				return dogsitter_error( 'invalid_date', 'Ungültiges Datum (JJJJ-MM-TT).', 400 );
+			}
+			$fields['field_vaccinated_until'] = $d->format( 'Ymd' ); // ACF sprema datum kao Ymd
 		}
-		$fields['field_vaccinated_until'] = $d->format( 'Ymd' ); // ACF sprema datum kao Ymd
 	}
 	foreach ( array( 'health_notes', 'behavior_notes' ) as $k ) {
 		if ( $has( $k ) ) {
@@ -130,11 +142,14 @@ function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
 			$fields[ 'field_' . $k ] = $t;
 		}
 	}
-	if ( $has( 'size' ) && '' !== $p['size'] ) {
-		if ( ! in_array( $p['size'], array( 'klein', 'mittel', 'gross' ), true ) ) {
+	if ( $has( 'size' ) ) {
+		if ( $is_empty( 'size' ) ) {
+			$size = ''; // briše veličinu
+		} elseif ( ! in_array( $p['size'], array( 'klein', 'mittel', 'gross' ), true ) ) {
 			return dogsitter_error( 'invalid_size', 'Ungültige Größe.', 400 );
+		} else {
+			$size = $p['size'];
 		}
-		$size = $p['size'];
 	}
 
 	$before = $is_new ? null : dogsitter_dog_customer_data( $post_id );
@@ -142,7 +157,7 @@ function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
 		wp_update_post( array( 'ID' => $post_id, 'post_title' => $name ) );
 	}
 	if ( null !== $size ) {
-		wp_set_object_terms( $post_id, $size, 'dog_size' );
+		wp_set_object_terms( $post_id, '' === $size ? array() : $size, 'dog_size' );
 	}
 	foreach ( $fields as $key => $value ) {
 		update_field( $key, $value, $post_id );

@@ -29,7 +29,7 @@ function dogsitter_send_mail( $to, $subject, $body ) {
 /** E-mail s linkom za potvrdu adrese. */
 function dogsitter_send_verification_mail( $user, $token ) {
 	$link = dogsitter_frontend_url() . '/email-bestaetigen?token=' . rawurlencode( $token );
-	$body = "Hallo {$user->display_name},\n\n"
+	$body = 'Hallo ' . dogsitter_plain( $user->display_name ) . ",\n\n"
 		. "bitte bestätigen Sie Ihre E-Mail-Adresse über diesen Link (gültig für 48 Stunden):\n\n{$link}\n\n"
 		. "Falls Sie sich nicht registriert haben, können Sie diese Nachricht ignorieren.\n";
 	return dogsitter_send_mail( $user->user_email, 'Bitte bestätigen Sie Ihre E-Mail-Adresse', $body );
@@ -42,9 +42,9 @@ add_action( 'dogsitter_inquiry_created', function ( $inquiry_id ) {
 	if ( ! $post || ! $owner ) {
 		return;
 	}
-	$body = "Es ist eine neue Anfrage eingegangen:\n\n{$post->post_title}\n"
-		. 'Beginn: ' . get_field( 'start_at', $inquiry_id ) . "\n"
-		. 'Ende: ' . get_field( 'end_at', $inquiry_id ) . "\n\n"
+	$body = "Es ist eine neue Anfrage eingegangen:\n\n" . dogsitter_plain( $post->post_title ) . "\n"
+		. 'Beginn: ' . dogsitter_format_dt( get_field( 'start_at', $inquiry_id ) ) . "\n"
+		. 'Ende: ' . dogsitter_format_dt( get_field( 'end_at', $inquiry_id ) ) . "\n\n"
 		. 'Im Dashboard ansehen: ' . dogsitter_frontend_url() . "/dashboard/anfragen\n";
 	dogsitter_send_mail( $owner, 'Neue Anfrage', $body );
 } );
@@ -63,12 +63,8 @@ add_action( 'dogsitter_inquiry_cancelled', function ( $inquiry_id, $previous_sta
 	if ( ! $user || ! $owner ) {
 		return;
 	}
-	// E-mail je običan tekst: „&amp;“ iz baze natrag u „&“.
-	$plain = function ( $text ) {
-		return html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-	};
-	$body = $plain( $user->display_name ) . " ({$user->user_email}) hat eine Anfrage storniert:\n\n"
-		. $plain( $post->post_title ) . "\n"
+	$body = dogsitter_plain( $user->display_name ) . " ({$user->user_email}) hat eine Anfrage storniert:\n\n"
+		. dogsitter_plain( $post->post_title ) . "\n"
 		. 'Beginn: ' . dogsitter_format_dt( get_field( 'start_at', $inquiry_id ) ) . "\n"
 		. 'Ende: ' . dogsitter_format_dt( get_field( 'end_at', $inquiry_id ) ) . "\n\n"
 		. ( 'bestaetigt' === $previous_status ? 'Achtung: Dieser Termin war bereits bestätigt.' : 'Die Anfrage war noch nicht bestätigt.' ) . "\n\n"
@@ -94,8 +90,8 @@ add_action( 'set_object_terms', function ( $object_id, $terms, $tt_ids, $taxonom
 	}
 	$term = wp_get_object_terms( $object_id, 'inquiry_status' );
 	$name = $term && ! is_wp_error( $term ) ? $term[0]->name : '';
-	$body = "Hallo {$user->display_name},\n\n"
-		. "der Status Ihrer Anfrage „{$post->post_title}“ hat sich geändert: {$name}.\n\n"
+	$body = 'Hallo ' . dogsitter_plain( $user->display_name ) . ",\n\n"
+		. 'der Status Ihrer Anfrage „' . dogsitter_plain( $post->post_title ) . "“ hat sich geändert: {$name}.\n\n"
 		. 'Details finden Sie in Ihrem Konto: ' . dogsitter_frontend_url() . "/konto/anfragen\n";
 	dogsitter_send_mail( $user->user_email, 'Ihre Anfrage: ' . $name, $body );
 }, 10, 6 );
@@ -103,7 +99,7 @@ add_action( 'set_object_terms', function ( $object_id, $terms, $tt_ids, $taxonom
 /** E-mail s linkom za novu lozinku (vrijedi 1 sat). */
 function dogsitter_send_reset_mail( $user, $token ) {
 	$link = dogsitter_frontend_url() . '/passwort-zuruecksetzen?token=' . rawurlencode( $token );
-	$body = "Hallo {$user->display_name},\n\n"
+	$body = 'Hallo ' . dogsitter_plain( $user->display_name ) . ",\n\n"
 		. "über diesen Link können Sie ein neues Passwort festlegen (gültig für 1 Stunde):\n\n{$link}\n\n"
 		. "Falls Sie das nicht angefordert haben, können Sie diese Nachricht ignorieren. Ihr Passwort bleibt unverändert.\n";
 	return dogsitter_send_mail( $user->user_email, 'Neues Passwort festlegen', $body );
