@@ -39,7 +39,7 @@ prije objave, bez vezanja uz konkretnog davatelja. Dio B su pitanja za odvjetnik
 - [ ] Sigurnosne kopije baze i `wp-content` (uploads, plugini) s probnim vraćanjem.
 - [ ] Seed (`wordpress/seed/seed.php`) pokrenut; `meda_birth_year` potvrđena; cijene provjerene.
 - [ ] Impressum / Datenschutz / AGB uneseni (nakon pravnog pregleda), napomena „wird noch ergänzt“ nestala.
-- [ ] XML-RPC isključen (već u pluginu), `/wp-json/wp/v2/users` zaključan (već u pluginu, testirano).
+- [ ] XML-RPC isključen (već u pluginu: `403`, testirano), `/wp-json/wp/v2/users` zaključan (već u pluginu, testirano).
 
 ## Provedeno u kodu (testirano lokalno)
 
@@ -53,7 +53,7 @@ prije objave, bez vezanja uz konkretnog davatelja. Dio B su pitanja za odvjetnik
 
 1. `npm run build` s produkcijskim `VITE_WORDPRESS_URL`; u `build/` **ne smije** biti `RESEND_API_KEY`, `JWT_AUTH_SECRET_KEY` ni admin lozinke:
    ```powershell
-   Select-String -Path build\static\js\*.js -Pattern "<STVARNA_VRIJEDNOST>" -SimpleMatch
+   Select-String -Path build\assets\*.js -Pattern "<STVARNA_VRIJEDNOST>" -SimpleMatch
    ```
    (stvarna vrijednost iz `.env`; očekivano: nema pogodaka)
 2. `curl -I https://<domena>/leistungen` pokazuje CSP, HSTS i ostala zaglavlja; `curl -I -H "Origin: https://evil.example" https://api.<domena>.at/wp-json/dogsitter/v1/availability?from=2027-01-01&to=2027-01-02` **ne** vraća `Access-Control-Allow-Origin`.

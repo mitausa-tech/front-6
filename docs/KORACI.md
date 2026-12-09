@@ -283,7 +283,7 @@ Redoslijed: javne, zatim račun, zatim nadzorna ploča.
 | 7.2 Račun | `/registrieren`, `/anmelden`, `/email-bestaetigen`, `/konto`, `/konto/hunde`, `/konto/anfragen`, `/konto/anfrage-neu` | Registracija → poruka o potvrdi e-maila; usluge osim upoznavanja su skrivene dok upoznavanje nije obavljeno (UX), a backend svejedno odbija (`409`). |
 | 7.3 Dashboard | `/dashboard`, `/dashboard/anfragen`, `/dashboard/kalender`, `/dashboard/kunden`, `/dashboard/leistungen`, `/dashboard/freie-tage` | Samo `owner` ulazi; promjena statusa upita radi; kalendar prikazuje potvrđene termine. |
 
-- **Odluke:** kalendar (FullCalendar ili vlastita mreža); naplata puta dulje od 1 km (npr. po km); tok „Passwort vergessen“.
+- **Odluke (donesene):** kalendar je FullCalendar; naplata puta dulje od 1 km je € 0,50 po km; „Passwort vergessen“ ima vlastiti endpoint (vidi tablicu odluka niže).
 - **Tko:** Sonnet gradi; Haiku traži dokumentaciju biblioteke kalendara; Opus pregledava na kraju svake podfaze.
 
 > **Kontrolna točka 7 (Opus):** cjelokupan prolaz: kupac se registrira, potvrdi e-mail, upozna s Medom, pošalje upit, vlasnica ga potvrdi i termin se vidi u kalendaru.
@@ -298,7 +298,7 @@ Redoslijed: javne, zatim račun, zatim nadzorna ploča.
 - **Provjera:** od sada `npm start` (pokreće `server.js` na `:3001` i React); slanje obrasca s `/kontakt` vraća uspjeh i stiže e-mail; ključ se ne pojavljuje u `build/`:
   ```powershell
   npm run build
-  Select-String -Path build\static\js\*.js -Pattern "STVARNA_VRIJEDNOST_RESEND_KLJUCA" -SimpleMatch
+  Select-String -Path build\assets\*.js -Pattern "STVARNA_VRIJEDNOST_RESEND_KLJUCA" -SimpleMatch
   ```
   Očekivano: nema pogodaka. (Traži se stvarna vrijednost iz `.env`, ne općeniti niz. Varijabla bez prefiksa `VITE_` ionako nikad ne ulazi u build, pa ova provjera pokazuje da je ključ ostao samo na serveru.)
 - **Napomena (provedeno):** u razvoju `vite.config.js` (`server.proxy`) preusmjerava `/api` na `:3001`. Dok `RESEND_API_KEY` i `CONTACT_EMAIL` nisu u `.env`, `/api/contact` odgovara `503`.

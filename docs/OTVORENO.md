@@ -1,61 +1,36 @@
 # Što je otvoreno (stanje 9.12.2026.)
 
-Popis nakon pregleda projekta i popravaka od 8. i 9.12.2026. Oznaka **(R)**: reproducirano na lokalnom stacku; **(K)**: utvrđeno čitanjem koda.
+Popis nakon pregleda projekta i popravaka od 8. i 9.12.2026. Oznaka **(K)**: utvrđeno čitanjem koda.
 
-Taj dan popravljeno: testovi se prijavljuju kao `owner`; izmjena psa više ne prebrisuje drugog psa; svaka izmjena psa poništava upoznavanje;
-kad kupac otkaže, vlasnica dobiva e-mail, a otkazan upit više se ne može potvrditi (vidi [PLAN.md](PLAN.md), poglavlje 5).
-9.12.2026.: `&` se više ne prikazuje kao `&amp;`, e-mail „Neue Anfrage“ ima datume u de-AT obliku, prazno neobavezno polje psa se sprema (briše vrijednost), a zadana vremenska zona je `Europe/Vienna`.
+Sve što se moglo riješiti bez odluke vlasnice ili stručnjaka riješeno je 9.12.2026.: greške iz pregleda (poništavanje prijava pri promjeni lozinke, brisanje korisnika s „dodijeli sadržaj“,
+otkazivanje prošlog termina, datumi slobodnih dana iz wp-admina, povratak na traženu stranicu, fokus tipkovnice, provjera imena i ograničenja slanja, unos cijene, popisi dulji od 100 zapisa,
+pravne stranice, XML-RPC), zatim ono što je plan tražio, a nedostajalo je (zauzeti dani i procjena cijene u obrascu za upit, priča na početnoj, opisi usluga, popisi nadolazećih termina,
+status upoznavanja i dob psa, podaci o psu i napomena uz upit u dashboardu), testovi (kod izlaza, bez pretpostavke o praznoj bazi, čekanje na uvjet, Forgejo CI) i pravila projekta.
+Pojedinosti su u [PLAN.md](PLAN.md), poglavlje 5.
 
-## 1. Pitanja koja su otvorili ovi popravci (odlučuje vlasnica)
+## 1. Pitanja koja su otvorili popravci (odlučuje vlasnica)
 
 - Kad pas izgubi upoznavanje, njegovi postojeći upiti ostaju: otvoreni se i dalje mogu potvrditi, potvrđeni ostaju potvrđeni. (K)
 - Vlasnica ne dobiva obavijest da je upoznavanje poništeno; vidi se samo u dashboardu. (K)
 - Poništava i svakodnevna izmjena (npr. produljeno cijepljenje). Ako neka polja to ne trebaju, treba ih navesti.
 - Na starije otvorenoj stranici „Kunden“ vlasnica koja sama označi kvačicu može odobriti podatke koje još nije vidjela. (K)
 - `storniert` je konačan i za vlasnicu, i kad je u wp-adminu otkazan greškom.
+- Potvrđeni termin koji je već počeo kupac ne može otkazati (`appointment_past`). Treba li iznimka? ★
+- Ograničenja dodana 9.12.2026. (★, izmislio ih je model): ime do 80 znakova bez poveznica, najviše 5 e-mailova dnevno po računu i vrsti (potvrda, nova lozinka), najviše 20 upita u 24 sata.
 
-## 2. Greške
+## 2. Treba pregled vlasnice
 
-- Promjena lozinke u samom WordPressu ne poništava stare prijave (JWT vrijedi do 7 dana). (R)
-- Brisanje korisnika s opcijom „sadržaj dodijeli drugome“ ipak briše njegove upite. (R)
-- Kupac može otkazati i termin koji je već prošao. (R)
-- Slobodni dani spremljeni onako kako ih sprema wp-admin u popisu dashboarda nemaju datume. (R)
-- Nakon prijave korisnik ne dolazi na stranicu koju je tražio. (R)
-- Gumbi nemaju vidljiv fokus tipkovnice (PLAN 6.1). (R)
-- U ime pri registraciji može se upisati bilo koji tekst, i poveznica, koji zatim ide u e-mail; broj ponovnih slanja nije ograničen. (R/K)
-- Slanje i otkazivanje upita može se ponavljati bez ograničenja, a vlasnica svaki put dobiva dva e-maila. (K)
-- Cijena upisana kao `1.800,00` spremila bi se kao € 1,80. (K)
-- Popisi u dashboardu tiho staju na 100 zapisa. (K)
-- Pravne stranice gube prijelome redaka; ako WordPress nije dostupan, prikazuju „wird noch ergänzt“. (K)
-- XML-RPC i dalje odgovara (isključene su samo metode s prijavom), iako OBJAVA.md kaže da je isključen. (R)
+- **Opisi usluga** (`/leistungen`) su nacrti iz `seed.php` i upisuju se samo dok je sadržaj usluge prazan. Vlasnica ih treba pročitati i prepisati svojim riječima u wp-adminu (Leistungen → sadržaj).
+- **Priča na početnoj** (`startseite`): tekst piše vlasnica u wp-adminu (stranica Startseite); dok je prazan, ispod Medinih podataka ne prikazuje se ništa.
+- Dob Mede računa se iz godine rođenja na stranici `startseite` (2019, potvrđeno 2.12.2026.).
 
-## 3. Planirano, a nedostaje ili je nepotpuno
+## 3. Planirano, a još nedostaje
 
-- Zauzeti dani u odabiru datuma (`/availability` frontend ne koristi).
-- Procjena cijene u obrascu za upit.
-- Priča sa stranice `startseite` (tekst na početnoj je upisan u kod).
-- Opisi usluga.
-- Fotografije pasa (prije toga odlučiti o privatnosti medija u WordPressu).
-- Popis nadolazećih termina poredan po datumu.
-- Status upoznavanja na `/konto`; dob psa umjesto godine rođenja.
-- U dashboardu: cijepljenje, veličina, spol i kastracija psa; napomena vlasnice uz upit.
+- **Fotografije pasa:** prije toga odlučiti o privatnosti medija u WordPressu (zadano su slike u `uploads` javno dostupne, a psi su privatni podaci).
 
-## 4. Testovi
-
-- Browser testovi i `test-contact-server.mjs` završavaju s kodom 0 i kad provjere padnu.
-- Testovi pretpostavljaju praznu bazu: `test-api.ps1` očekuje da nema nijednog psa, upita ni slobodnog dana, a `browser-dashboard.mjs` bira prvog psa i prvi slobodni dan na popisu.
-- Ostali browser testovi čekaju fiksno vrijeme, pa na sporom računalu mogu pasti (`browser-dashboard.mjs` od 8.12.2026. čeka i da se stranica učita).
-- Nema CI-ja.
-
-## 5. Čeka odluke
+## 4. Čeka odluke
 
 - **Hosting:** domena, slanje e-maila (SMTP; bez toga nitko ne može potvrditi račun), produkcijske postavke WordPressa, lokalni „mail catcher“.
 - **Odvjetnik i porezni savjetnik:** Impressum, Datenschutz, AGB, privola uz obrasce, rokovi čuvanja, brisanje računa, djelatnost bez obrta ([OBJAVA.md](OBJAVA.md), dio B).
 - **Vlasnica:** ograničenja označena ★ u PLAN.md; rok za otkazivanje.
-- **Nije u planu, ali vrijedi pitati:** zabraniti dvostruke rezervacije? Treba li adresa i telefon kupca? Obavijest kupcu kad je pas odobren? Brisanje psa i izmjena profila?
-
-## 6. Pravila projekta i dokumentacija
-
-- Nekoliko hrvatskih imena varijabli u PHP-u, nekoliko njemačkih komentara, nekoliko tekstova izvan `de-AT.js`, četiri inline stila i jedna ručno formatirana cijena.
-- Provjera tajni prije objave (OBJAVA.md, KORACI.md) pretražuje `build\static\js`, koje više ne postoji; treba `build\assets`.
-- Odlučena pitanja još se vode kao otvorena, neki nazivi datoteka u PLAN.md ne postoje, a poveznica na izvore ne radi.
+- **Nije u planu, ali vrijedi pitati:** zabraniti dvostruke rezervacije (sada samo upozorenje)? Treba li adresa i telefon kupca? Obavijest kupcu kad je pas odobren? Brisanje psa i izmjena profila?

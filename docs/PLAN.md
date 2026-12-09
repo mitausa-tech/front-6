@@ -50,7 +50,7 @@
 
 Usluge se spremaju u bazu podataka, a ne izravno u kod. Tako vlasnik kasnije može sam dodati novu uslugu („usw.“) ili promijeniti cijenu bez programiranja.
 
-**Kako su određene cijene** (istraživanje tržišta 30.11.2026, vidi [izvore](#15-izvori)): cijene su u srednjem dijelu raspona za privatne čuvare pasa u Austriji, ispod cijena hotela za pse (Hundepension).
+**Kako su određene cijene** (istraživanje tržišta 30.11.2026, vidi [izvore](#izvori-za-ovo-poglavlje)): cijene su u srednjem dijelu raspona za privatne čuvare pasa u Austriji, ispod cijena hotela za pse (Hundepension).
 
 | Usluga                    | Što smo pronašli na tržištu (AT, 2025./2026.)                                                                     | Naša cijena |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------- |
@@ -356,18 +356,22 @@ dog-sitter/
 ├── eslint.config.js
 ├── tests/                    # vidi tests/README.md
 ├── src/
-│   ├── components/           # Header, Footer, ProtectedRoute, WpImage, ...
+│   ├── components/           # Layout (zaglavlje i podnožje), ProtectedRoute, Picture, Blocks (tekst iz WordPressa), ...
 │   ├── context/AuthContext.jsx
+│   ├── hooks/useAsync.js
 │   ├── i18n/de-AT.js         # svi tekstovi sučelja
 │   ├── pages/
 │   │   ├── public/           # Home, Services, Contact, LegalPage
-│   │   ├── account/          # SignIn, SignUp, VerifyEmail, MyDogs, MyInquiries, NewInquiry
-│   │   └── dashboard/        # Overview, Inquiries, Calendar, Customers, Services, DaysOff
+│   │   ├── account/          # Account, SignIn, Register, VerifyEmail, ForgotPassword, ResetPassword, Dogs, Inquiries, NewInquiry
+│   │   └── dashboard/        # Overview, Inquiries, Calendar, Customers, ServicesAdmin, DaysOff
 │   ├── services/
 │   │   ├── wordpress.js      # URL-ovi API-ja
 │   │   ├── api.js            # wpRequest() s tokenom
-│   │   └── mappers.js        # snake_case (WP) ↔ camelCase (React)
-│   ├── utils/format.js       # cijene i datumi (de-AT)
+│   │   ├── mappers.js        # snake_case (WP) ↔ camelCase (React)
+│   │   ├── content.js        # javni sadržaj (usluge, stranice, dostupnost)
+│   │   ├── customer.js       # /dogsitter/v1/my/... (kupac)
+│   │   └── owner.js          # /wp/v2/... s tokenom vlasnice
+│   ├── utils/                # format (cijene i datumi, de-AT), estimate (procjena cijene), appointments, dog, text
 │   ├── App.jsx
 │   └── index.jsx
 ├── docker-compose.yml
@@ -451,13 +455,13 @@ volumes:
 
 ### 2.7 Otvorena pitanja (dev stack)
 
+> ✅ **Odlučeno:** Vite umjesto Create React App (provedeno); kalendar je FullCalendar v6 (2.12.2026.); „Passwort vergessen“ ima vlastiti endpoint (2.12.2026.);
+> prijava preko Googlea za sada **ne**, zbog dodatnog posla oko zaštite podataka.
+>
 > ⏳ **Još razjasniti:**
 >
-> - Prelazak s Create React App na Vite (i po želji TypeScript): kada?
-> - Kalendar: biblioteka (FullCalendar) ili vlastita komponenta?
-> - Hosting za WordPress i Node.js.
-> - „Passwort vergessen“: koristiti WordPressov tok za reset ili vlastiti endpoint? (U front-6 je link prazan.)
-> - Prijava preko Googlea (gumb postoji u front-6, ali ne radi): za sada **ne**, zbog dodatnog posla oko zaštite podataka.
+> - Hosting za WordPress i Node.js ([`OBJAVA.md`](OBJAVA.md)).
+> - TypeScript: da ili ne.
 
 ### Izvori za ovo poglavlje
 
@@ -501,13 +505,17 @@ izmjene koje vlasnica radi u dashboardu ili wp-adminu ne poništavaju upoznavanj
 | 6 | zapis se sprema kao `private`, status `neu`, s `price_cents_snapshot` (cijena u trenutku slanja) | |
 
 ★ Dodatna ograničenja: najviše **10 pasa** po kupcu (`too_many_dogs`), najviše **10 otvorenih (`neu`) upita** (`too_many_open_inquiries`), tekstovi ≤ **2000** znakova.
+★ Ime pri registraciji: najviše 80 znakova; dopuštena su slova, brojke, razmak i znakovi `. , ' ’ & ( ) -`; poveznice nisu dopuštene. Dnevna ograničenja (24 h, po računu): najviše **5** e-mailova s poveznicom za potvrdu i **5** za reset lozinke
+(`too_many_mails`, `429`), najviše **20** poslanih upita (`too_many_inquiries`, `429`).
 ★ `end_at` nije obavezan (jednodnevni upit); tada je kraj jednak početku.
-Sučelje dodatno **skriva** usluge koje pas još ne smije birati (UX); pravilo provodi backend.
+Sučelje dodatno **skriva** usluge koje pas još ne smije birati (UX); pravilo provodi backend. U obrascu za upit kupac još vidi **procjenu cijene** (`utils/estimate.js`; nije obvezujuća)
+i upozorenje za dan na koji vlasnica ne radi (slanje je tada onemogućeno) ili na kojem već ima potvrđen termin (samo upozorenje). Podaci dolaze iz javnog `/availability`.
 
 ### 5.3 Statusi upita
 
 `neu` → vlasnica: **`bestaetigt`** ili **`abgelehnt`**; `bestaetigt` → vlasnica: **`erledigt`**.
 ★ Kupac može **stornirati** (`storniert`) samo upit koji je `neu` ili `bestaetigt`; svaki drugi status daje `409 not_cancellable`.
+✅ **Odlučeno (9.12.2026.): potvrđeni termin koji je već počeo ne može se otkazati** (`409 appointment_past`); to rješava vlasnica. Otvoreni (`neu`) upit može se otkazati i nakon početka.
 ✅ **Odlučeno (8.12.2026.): otkazan upit ne može se potvrditi.** `storniert` je zato konačan status (inače bi se potvrda mogla dobiti zaobilazno,
 preko drugog statusa): REST odbija svaku promjenu s `409 inquiry_cancelled`, a postavljanje ili dodavanje statusa mimo REST-a (wp-admin, `wp post term set/add`)
 odmah se vraća na `storniert`, bez e-maila kupcu. Namjerno uklanjanje statusa naredbom (`wp post term remove`) nije pokriveno. Ostali prijelazi statusa ne provjeravaju se na poslužitelju.
@@ -528,7 +536,9 @@ Kalendar prikazuje samo `bestaetigt`. Slobodni dani prikazuju se kao pozadina i 
 
 Kupac vidi samo svoje pse i upite (tuđi zapis daje `404`). Polja „samo vlasnica“ (`meet_and_greet_done`, `compatible_with_meda`, `owner_notes`, `owner_note`)
 kupac ne može mijenjati niti čitati u napomenama. Javni `/availability` vraća samo datume (slobodni dani i zauzeti dani), bez imena i ID-jeva.
-Brisanje korisnika briše i njegove pse i upite ★ (vidi [`OBJAVA.md`](OBJAVA.md) (dio B), rok čuvanja).
+Brisanje korisnika briše i njegove pse i upite ★ (vidi [`OBJAVA.md`](OBJAVA.md) (dio B), rok čuvanja), osim kad se u wp-adminu odabere „sadržaj dodijeli drugome“: tada ostaju i prelaze na odabranog korisnika.
+Svaka promjena lozinke (u WordPressu ili „Passwort vergessen“) poništava sve ranije izdane prijave (JWT).
+XML-RPC je potpuno isključen (`403`, bez zaglavlja X-Pingback).
 
 ## 6. Vizualni dizajn („toplo i prirodno“)
 
