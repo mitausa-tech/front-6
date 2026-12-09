@@ -4,7 +4,7 @@ Popis nakon pregleda projekta i popravaka od 8. i 9.12.2026. Oznaka **(R)**: rep
 
 Taj dan popravljeno: testovi se prijavljuju kao `owner`; izmjena psa više ne prebrisuje drugog psa; svaka izmjena psa poništava upoznavanje;
 kad kupac otkaže, vlasnica dobiva e-mail, a otkazan upit više se ne može potvrditi (vidi [PLAN.md](PLAN.md), poglavlje 5).
-Taj dan i sljedeći: `&` se više ne prikazuje kao `&amp;`, e-mail „Neue Anfrage“ ima datume u de-AT obliku, prazno neobavezno polje psa se sprema (briše vrijednost), a zadana vremenska zona je `Europe/Vienna`.
+9.12.2026.: `&` se više ne prikazuje kao `&amp;`, e-mail „Neue Anfrage“ ima datume u de-AT obliku, prazno neobavezno polje psa se sprema (briše vrijednost), a zadana vremenska zona je `Europe/Vienna`.
 
 ## 1. Pitanja koja su otvorili ovi popravci (odlučuje vlasnica)
 
