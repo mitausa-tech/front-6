@@ -203,7 +203,7 @@ Naziv usluge = naslov zapisa, opis = sadržaj zapisa, jedinica = taksonomija `pr
 | `health_notes`         | Textarea    | kupac          | alergije, lijekovi                               |
 | `behavior_notes`       | Textarea    | kupac          | npr. strah od bicikala                           |
 | `photo`                | Image       | kupac          |                                                  |
-| `meet_and_greet_done`  | True/False  | **samo owner** | Postavlja se nakon upoznavanja.                  |
+| `meet_and_greet_done`  | True/False  | **samo owner** | Postavlja se nakon upoznavanja; poništava ga svaka izmjena podataka koju napravi kupac (pogl. 5.1). |
 | `compatible_with_meda` | Select      | **samo owner** | `pending` / `yes` / `no`                         |
 | `owner_notes`          | Textarea    | **samo owner** | Kupac ih ne vidi.                                |
 
@@ -291,7 +291,7 @@ Owner ne treba posebne endpointe: s admin tokenom koristi `/wp/v2/inquiry`, `/wp
 
 **Ostalo u dodatku:**
 
-- e-mail vlasniku kad stigne novi upit; e-mail kupcu kad vlasnik promijeni status (de-AT);
+- e-mail vlasniku kad stigne novi upit ili ga kupac otkaže; e-mail kupcu kad vlasnik promijeni status (de-AT);
 - uloga `customer` ne smije u wp-admin i ne vidi admin traku;
 - `/wp/v2/users` dostupan samo administratoru (inače bi popis korisnika bio javan);
 - putanja za ACF Local JSON (vidi gore);
@@ -481,6 +481,11 @@ volumes:
 5. Tek tada su ostale usluge dostupne za tog psa; kupac šalje upit (`/konto/anfrage-neu`).
 6. Vlasnica potvrdi ili odbije upit; potvrđeni se vide u kalendaru.
 
+✅ **Odlučeno (8.12.2026.): svaka izmjena psa poništava upoznavanje.** Kad kupac spremi psa i bilo koji njegov podatak se stvarno promijeni
+(ime, pasmina, godina rođenja, spol, kastracija, veličina, cijepljenje, zdravstvene napomene ili napomene o ponašanju), `meet_and_greet_done`
+postaje `false`, a `compatible_with_meda = yes` vraća se na `pending`. Ocjena `no` ostaje. Spremanje bez promjene i odbijen zahtjev ne mijenjaju ništa;
+izmjene koje vlasnica radi u dashboardu ili wp-adminu ne poništavaju upoznavanje. Obrazac psa na to upozorava kupca.
+
 ### 5.2 Provjere pri slanju upita (`POST /dogsitter/v1/my/inquiries`), ovim redom
 
 | # | Provjera | Neuspjeh |
@@ -500,6 +505,9 @@ Sučelje dodatno **skriva** usluge koje pas još ne smije birati (UX); pravilo p
 
 `neu` → vlasnica: **`bestaetigt`** ili **`abgelehnt`**; `bestaetigt` → vlasnica: **`erledigt`**.
 ★ Kupac može **stornirati** (`storniert`) samo upit koji je `neu` ili `bestaetigt`; svaki drugi status daje `409 not_cancellable`.
+✅ **Odlučeno (8.12.2026.): otkazan upit ne može se potvrditi.** `storniert` je zato konačan status (inače bi se potvrda mogla dobiti zaobilazno,
+preko drugog statusa): REST odbija svaku promjenu s `409 inquiry_cancelled`, a postavljanje ili dodavanje statusa mimo REST-a (wp-admin, `wp post term set/add`)
+odmah se vraća na `storniert`, bez e-maila kupcu. Namjerno uklanjanje statusa naredbom (`wp post term remove`) nije pokriveno. Ostali prijelazi statusa ne provjeravaju se na poslužitelju.
 Kalendar prikazuje samo `bestaetigt`. Slobodni dani prikazuju se kao pozadina i blokiraju nove upite.
 
 ### 5.4 E-mailovi
@@ -509,7 +517,7 @@ Kalendar prikazuje samo `bestaetigt`. Slobodni dani prikazuju se kao pozadina i 
 | registracija / „Link erneut senden“ | kupac | Bitte bestätigen Sie Ihre E-Mail-Adresse |
 | novi upit | vlasnica (`admin_email`) | Neue Anfrage |
 | vlasnica promijeni status | kupac | Ihre Anfrage: <status> |
-| kupac sam otkaže | nitko (★) | |
+| kupac sam otkaže (odlučeno 8.12.2026.) | vlasnica (`admin_email`) | Anfrage storniert (s napomenom je li termin već bio potvrđen) |
 | „Passwort vergessen“ | kupac (samo uloga `customer`) | Neues Passwort festlegen (link vrijedi 1 h, ★ najviše 1 e-mail u minuti po računu) |
 | kontakt obrazac | vlasnica (preko Resenda) | Neue Nachricht über das Kontaktformular von … |
 

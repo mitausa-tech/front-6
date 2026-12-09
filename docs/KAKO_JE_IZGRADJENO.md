@@ -763,9 +763,9 @@ Dodaci koje treba **ručno** instalirati u wp-adminu: **ACF** (≥ 6.1) i **JWT 
 | Datoteka | Što radi |
 | -------- | -------- |
 | [`dogsitter-core.php`](../wordpress/plugins/dogsitter-core/dogsitter-core.php) | Ulaz; učitava ostale datoteke; ACF putanje; prisiljava `private` status. |
-| [`includes/security.php`](../wordpress/plugins/dogsitter-core/includes/security.php) | Uloga `customer`; zabrana wp-admina za kupce; pravila pristupa REST-u (`rest_pre_dispatch`); CORS samo prema adresi frontenda; XML-RPC isključen; kaskadno brisanje (brisanjem kupca nestaju psi/upiti); opće (ne-otkrivajuće) poruke prijave. |
+| [`includes/security.php`](../wordpress/plugins/dogsitter-core/includes/security.php) | Uloga `customer`; zabrana wp-admina za kupce; pravila pristupa REST-u (`rest_pre_dispatch`); CORS samo prema adresi frontenda; XML-RPC isključen; kaskadno brisanje (brisanjem kupca nestaju psi/upiti); otkazan upit je konačan (`409 inquiry_cancelled`); opće (ne-otkrivajuće) poruke prijave. |
 | [`includes/jwt.php`](../wordpress/plugins/dogsitter-core/includes/jwt.php) | U odgovor prijave dodaje `role` i `email_verified`; token vrijedi 7 dana; opoziv tokena preko `ds_tokens_valid_after`; neuspjela prijava → `403 invalid_credentials`. |
-| [`includes/mail.php`](../wordpress/plugins/dogsitter-core/includes/mail.php) | E-mailovi: potvrda adrese, nova lozinka, novi upit (vlasnici), promjena statusa (kupcu). **U lokalnom okruženju se e-mail NE šalje**, nego se upisuje u PHP log kontejnera. |
+| [`includes/mail.php`](../wordpress/plugins/dogsitter-core/includes/mail.php) | E-mailovi: potvrda adrese, nova lozinka, novi upit i otkazivanje (vlasnici), promjena statusa (kupcu). **U lokalnom okruženju se e-mail NE šalje**, nego se upisuje u PHP log kontejnera. |
 | [`includes/auth.php`](../wordpress/plugins/dogsitter-core/includes/auth.php) | `register`, `verify-email`, `resend-verification`, `me`; token potvrde vrijedi 48 h. |
 | [`includes/password.php`](../wordpress/plugins/dogsitter-core/includes/password.php) | `forgot-password`, `reset-password`; token vrijedi 1 h. |
 | [`includes/customer-api.php`](../wordpress/plugins/dogsitter-core/includes/customer-api.php) | Psi, upiti, otkazivanje, dostupnost. Ograničenja: 10 pasa, 10 otvorenih upita, raspon do 60 dana, tekst do 2000 znakova. |
@@ -781,9 +781,9 @@ Dodaci koje treba **ručno** instalirati u wp-adminu: **ACF** (≥ 6.1) i **JWT 
 | `POST /forgot-password` | javno | Uvijek ista poruka; samo za kupce; tiha pauza 60 s. |
 | `POST /reset-password` | javno (token) | Nova lozinka; opoziva stare JWT-ove. |
 | `GET /my/dogs`, `POST /my/dogs` | kupac | Moji psi / dodaj psa. |
-| `PUT /my/dogs/{id}` | kupac | Izmijeni svog psa (polja koja su samo za vlasnicu se **ignoriraju**). |
+| `PUT /my/dogs/{id}` | kupac | Izmijeni svog psa (polja koja su samo za vlasnicu se **ignoriraju**). Svaka stvarna izmjena poništava upoznavanje. |
 | `GET /my/inquiries`, `POST /my/inquiries` | kupac | Moji upiti / novi upit. |
-| `POST /my/inquiries/{id}/cancel` | kupac | Otkaži svoj upit. |
+| `POST /my/inquiries/{id}/cancel` | kupac | Otkaži svoj upit; vlasnica dobiva e-mail, a otkazan upit više se ne može potvrditi. |
 | `GET /availability?from&to` | javno | Samo datumi (slobodni dani i zauzeti), bez osobnih podataka. |
 
 Vlasnica koristi **standardne** `/wp/v2/...` endpointe s admin tokenom.
@@ -862,6 +862,8 @@ KUPAC                          FRONTEND                         BACKEND         
   │ novi upit (npr. WALK) ────▶ NewInquiry.jsx sada prikaže sve usluge
   │                             ─────────────────────────▶ POST /my/inquiries → prolazi
 ```
+
+**Izmjena psa:** upoznavanje vrijedi samo za podatke koje je vlasnica vidjela. Čim kupac promijeni bilo koji podatak psa, `dogsitter_save_dog` postavlja `meet_and_greet_done = false` i vraća `compatible_with_meda = yes` na `pending` (ocjena `no` ostaje).
 
 **Dva sloja istog pravila:**
 
