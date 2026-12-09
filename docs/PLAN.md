@@ -295,7 +295,10 @@ Owner ne treba posebne endpointe: s admin tokenom koristi `/wp/v2/inquiry`, `/wp
 - uloga `customer` ne smije u wp-admin i ne vidi admin traku;
 - `/wp/v2/users` dostupan samo administratoru (inače bi popis korisnika bio javan);
 - putanja za ACF Local JSON (vidi gore);
-- dodavanje `role` i `email_verified` u odgovor JWT prijave.
+- dodavanje `role` i `email_verified` u odgovor JWT prijave;
+- običan tekst: WordPress sprema `&` kao `&amp;` (naslov psa koji unese kupac, ime korisnika), pa API (`/my/dogs`, `/me`, JWT) i e-mailovi taj zapis pretvaraju natrag u `&` (`dogsitter_plain()`); naslove iz `/wp/v2/...` pretvara frontend (`htmlToText`);
+- vremenska zona stranice je `Europe/Vienna` dok vlasnica u wp-adminu ne odabere drugu (WordPress je zadano postavlja na UTC); termini se unose kao zidno vrijeme u Austriji, a „početak mora biti u budućnosti“ uspoređuje se s trenutnim vremenom stranice;
+- neobavezna polja psa (godina rođenja, cijepljenje, veličina) briše prazna vrijednost u zahtjevu; polje koje nije poslano ostaje kako jest.
 
 ### 2.4 Frontend: React
 

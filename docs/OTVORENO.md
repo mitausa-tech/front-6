@@ -1,9 +1,10 @@
-# Što je otvoreno (stanje 8.12.2026.)
+# Što je otvoreno (stanje 9.12.2026.)
 
-Popis nakon pregleda projekta i popravaka od 8.12.2026. Oznaka **(R)**: reproducirano na lokalnom stacku; **(K)**: utvrđeno čitanjem koda.
+Popis nakon pregleda projekta i popravaka od 8. i 9.12.2026. Oznaka **(R)**: reproducirano na lokalnom stacku; **(K)**: utvrđeno čitanjem koda.
 
 Taj dan popravljeno: testovi se prijavljuju kao `owner`; izmjena psa više ne prebrisuje drugog psa; svaka izmjena psa poništava upoznavanje;
 kad kupac otkaže, vlasnica dobiva e-mail, a otkazan upit više se ne može potvrditi (vidi [PLAN.md](PLAN.md), poglavlje 5).
+Taj dan i sljedeći: `&` se više ne prikazuje kao `&amp;`, e-mail „Neue Anfrage“ ima datume u de-AT obliku, prazno neobavezno polje psa se sprema (briše vrijednost), a zadana vremenska zona je `Europe/Vienna`.
 
 ## 1. Pitanja koja su otvorili ovi popravci (odlučuje vlasnica)
 
@@ -17,11 +18,7 @@ kad kupac otkaže, vlasnica dobiva e-mail, a otkazan upit više se ne može potv
 
 - Promjena lozinke u samom WordPressu ne poništava stare prijave (JWT vrijedi do 7 dana). (R)
 - Brisanje korisnika s opcijom „sadržaj dodijeli drugome“ ipak briše njegove upite. (R)
-- Vremenska zona stranice je UTC, a ne `Europe/Vienna`. (R)
-- Znak `&` prikazuje se kao `&amp;` (sučelje i e-mailovi, osim novog e-maila o otkazivanju). (R)
-- E-mail „Neue Anfrage“ ispisuje datume kao `2027-04-12 10:00:00`. (R)
 - Kupac može otkazati i termin koji je već prošao. (R)
-- Brisanje neobaveznog polja psa (godina, cijepljenje, veličina) ne sprema se. (R)
 - Slobodni dani spremljeni onako kako ih sprema wp-admin u popisu dashboarda nemaju datume. (R)
 - Nakon prijave korisnik ne dolazi na stranicu koju je tražio. (R)
 - Gumbi nemaju vidljiv fokus tipkovnice (PLAN 6.1). (R)
