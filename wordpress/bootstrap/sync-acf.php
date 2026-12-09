@@ -14,24 +14,24 @@ if ( ! function_exists( 'acf_get_local_json_files' ) || ! function_exists( 'acf_
 // Isključi pisanje JSON datoteka tijekom uvoza (inače bi se datoteke u gitu prepisale).
 acf_update_setting( 'json', false );
 
-$tipovi = array( 'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page' );
-$uvezeno = 0;
-$preskoceno = 0;
+$types = array( 'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page' );
+$imported = 0;
+$skipped = 0;
 
-foreach ( $tipovi as $tip ) {
-	$datoteke = acf_get_local_json_files( $tip );
-	foreach ( $datoteke as $kljuc => $putanja ) {
-		$json = json_decode( file_get_contents( $putanja ), true );
+foreach ( $types as $type ) {
+	$files = acf_get_local_json_files( $type );
+	foreach ( $files as $key => $path ) {
+		$json = json_decode( file_get_contents( $path ), true );
 		if ( ! is_array( $json ) ) {
-			WP_CLI::warning( "Neispravan JSON: $putanja" );
+			WP_CLI::warning( "Neispravan JSON: $path" );
 			continue;
 		}
 
 		// Postoji li već u bazi? ACF sprema ključ kao post_name.
 		$existing = get_posts(
 			array(
-				'post_type'   => $tip,
-				'name'        => $kljuc,
+				'post_type'   => $type,
+				'name'        => $key,
 				'post_status' => 'any',
 				'numberposts' => 1,
 			)
@@ -40,16 +40,16 @@ foreach ( $tipovi as $tip ) {
 		if ( $existing ) {
 			$modified = isset( $json['modified'] ) ? (int) $json['modified'] : 0;
 			if ( ! $modified || $modified <= (int) get_post_modified_time( 'U', true, $existing[0]->ID ) ) {
-				++$preskoceno;
+				++$skipped;
 				continue; // baza je aktualna
 			}
 			$json['ID'] = $existing[0]->ID;
 		}
 
 		// JSON dolazi s našeg servera, pa se sanitizacija preskače (kao u ACF-ovom Syncu).
-		acf_skip_internal_post_sanitization( 'acf_import_internal_post_type', $json, $tip );
-		++$uvezeno;
+		acf_skip_internal_post_sanitization( 'acf_import_internal_post_type', $json, $type );
+		++$imported;
 	}
 }
 
-WP_CLI::success( "ACF sinkronizacija: uvezeno $uvezeno, već aktualno $preskoceno." );
+WP_CLI::success( "ACF sinkronizacija: uvezeno $imported, već aktualno $skipped." );

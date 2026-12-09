@@ -150,6 +150,28 @@ add_filter( 'rest_pre_insert_inquiry', function ( $prepared, $request ) {
 	return dogsitter_error( 'inquiry_cancelled', 'Diese Anfrage wurde storniert und kann nicht mehr geändert werden.', 409 );
 }, 10, 2 );
 
+/**
+ * PRAVILO (odlučeno 10.12.2026.): upit za uslugu koja traži upoznavanje ne može se potvrditi dok pas nema obavljeno upoznavanje
+ * i „Passt zu Meda“ = ja (npr. kad je kupac u međuvremenu izmijenio psa i upoznavanje je poništeno). Provodi se na REST-u (dashboard).
+ */
+add_filter( 'rest_pre_insert_inquiry', function ( $prepared, $request ) {
+	$id        = (int) ( $prepared->ID ?? 0 );
+	$terms     = $request->get_param( 'inquiry_status' );
+	$confirmed = get_term_by( 'slug', 'bestaetigt', 'inquiry_status' );
+	if ( ! $id || null === $terms || ! $confirmed || ! in_array( (int) $confirmed->term_id, wp_parse_id_list( $terms ), true ) ) {
+		return $prepared;
+	}
+	if ( in_array( 'bestaetigt', dogsitter_status_slugs( $id ), true ) ) {
+		return $prepared; // već potvrđen: mijenja se samo nešto drugo
+	}
+	$service_id = (int) get_field( 'service', $id );
+	$dog_id     = (int) get_field( 'dog', $id );
+	if ( get_field( 'requires_meet_and_greet', $service_id ) && ( ! get_field( 'meet_and_greet_done', $dog_id ) || 'yes' !== get_field( 'compatible_with_meda', $dog_id ) ) ) {
+		return dogsitter_error( 'meet_and_greet_required', 'Dieser Hund hat das Kennenlernen nicht (mehr) bestanden. Die Anfrage kann nicht bestätigt werden.', 409 );
+	}
+	return $prepared;
+}, 11, 2 );
+
 // Prioritet 5: prije slanja e-maila kupcu (mail.php, prioritet 10).
 add_action( 'set_object_terms', function ( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {
 	if ( 'inquiry_status' !== $taxonomy || 'inquiry' !== get_post_type( $object_id ) ) {

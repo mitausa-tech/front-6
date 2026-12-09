@@ -131,6 +131,28 @@
             "append": ""
         },
         {
+            "key": "field_cancellation_fee_cents",
+            "label": "Stornogebühr in Cent (50 % bei Stornierung weniger als 24 Stunden vor dem Termin)",
+            "name": "cancellation_fee_cents",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "Wird beim Stornieren automatisch gesetzt. Die Besitzerin kann den Betrag ändern.",
+            "required": false,
+            "conditional_logic": false,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "step": 1,
+            "default_value": "",
+            "min": 0,
+            "max": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
             "key": "field_owner_note",
             "label": "Interne Notiz (nur Besitzerin)",
             "name": "owner_note",
@@ -172,5 +194,5 @@
     "display_title": "",
     "enable_acf_abilities": true,
     "ai_description": "",
-    "modified": 1796213420
+    "modified": 1796838411
 }

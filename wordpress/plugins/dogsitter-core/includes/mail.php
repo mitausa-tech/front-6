@@ -55,8 +55,13 @@ function dogsitter_format_dt( $value ) {
 	return $d ? $d->format( 'd.m.Y, H:i' ) : (string) $value;
 }
 
+/** Iznos u centima kao „€ 9,00“ (de-AT). */
+function dogsitter_format_price( $cents ) {
+	return '€ ' . number_format( $cents / 100, 2, ',', '.' );
+}
+
 /** Vlasnici: kupac je otkazao upit. */
-add_action( 'dogsitter_inquiry_cancelled', function ( $inquiry_id, $previous_status ) {
+add_action( 'dogsitter_inquiry_cancelled', function ( $inquiry_id, $previous_status, $fee_cents = 0 ) {
 	$post  = get_post( $inquiry_id );
 	$owner = get_option( 'admin_email' );
 	$user  = $post ? get_userdata( (int) $post->post_author ) : false;
@@ -67,10 +72,11 @@ add_action( 'dogsitter_inquiry_cancelled', function ( $inquiry_id, $previous_sta
 		. dogsitter_plain( $post->post_title ) . "\n"
 		. 'Beginn: ' . dogsitter_format_dt( get_field( 'start_at', $inquiry_id ) ) . "\n"
 		. 'Ende: ' . dogsitter_format_dt( get_field( 'end_at', $inquiry_id ) ) . "\n\n"
-		. ( 'bestaetigt' === $previous_status ? 'Achtung: Dieser Termin war bereits bestätigt.' : 'Die Anfrage war noch nicht bestätigt.' ) . "\n\n"
+		. ( 'bestaetigt' === $previous_status ? 'Achtung: Dieser Termin war bereits bestätigt.' : 'Die Anfrage war noch nicht bestätigt.' ) . "\n"
+		. ( $fee_cents > 0 ? 'Stornierung weniger als 24 Stunden vor dem Termin: Stornogebühr ' . dogsitter_format_price( $fee_cents ) . " (50 % des Preises).\n" : '' ) . "\n"
 		. 'Im Dashboard ansehen: ' . dogsitter_frontend_url() . "/dashboard/anfragen\n";
 	dogsitter_send_mail( $owner, 'Anfrage storniert', $body );
-}, 10, 2 );
+}, 10, 3 );
 
 /** Kupcu: vlasnica je promijenila status upita. */
 add_action( 'set_object_terms', function ( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {

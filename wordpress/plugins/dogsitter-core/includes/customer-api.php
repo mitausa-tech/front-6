@@ -12,6 +12,8 @@ const DOGSITTER_MAX_DOGS         = 10;  // PRAVILO: najviše pasa po kupcu
 const DOGSITTER_MAX_OPEN_INQUIRY = 10;  // PRAVILO: najviše otvorenih (neu) upita po kupcu
 const DOGSITTER_MAX_RANGE_DAYS   = 60;  // PRAVILO: najdulji upit u danima
 const DOGSITTER_MAX_TEXT         = 2000;
+const DOGSITTER_FREE_CANCEL_HOURS = 24;     // PRAVILO (odlučeno 10.12.2026.): potvrđeni termin kupac može otkazati besplatno najkasnije 24 h prije početka
+const DOGSITTER_LATE_CANCEL_PERCENT = 50;   // PRAVILO (odlučeno 10.12.2026.): kasnije otkazivanje = 50 % cijene
 const DOGSITTER_MAX_INQUIRIES_PER_DAY = 20; // PRAVILO: najviše novih upita po kupcu u 24 sata (svaki šalje e-mail vlasnici)
 
 function dogsitter_customer_permission() {
@@ -212,6 +214,42 @@ function dogsitter_days( $from, $to ) {
 	return $days;
 }
 
+/**
+ * Procjena cijene upita u centima (ista pravila kao `src/utils/estimate.js`): sat = započeti sati; dan = kalendarski dani;
+ * noć = broj noći (najmanje 1); posjet = jedan po kalendarskom danu. 0 kad se ne može izračunati (npr. besplatno upoznavanje).
+ */
+function dogsitter_estimate_cents( $inquiry_id ) {
+	$price = (int) get_field( 'price_cents_snapshot', $inquiry_id );
+	$start = dogsitter_parse_dt( (string) get_field( 'start_at', $inquiry_id ) );
+	$end   = dogsitter_parse_dt( (string) get_field( 'end_at', $inquiry_id ) ) ?: $start;
+	$unit  = wp_get_object_terms( (int) get_field( 'service', $inquiry_id ), 'price_unit', array( 'fields' => 'slugs' ) );
+	if ( $price <= 0 || ! $start || ! $end || $end < $start || is_wp_error( $unit ) || ! $unit ) {
+		return 0;
+	}
+	$days = (int) $start->setTime( 0, 0 )->diff( $end->setTime( 0, 0 ) )->days + 1;
+	switch ( $unit[0] ) {
+		case 'stunde':
+			return max( 1, (int) ceil( ( $end->getTimestamp() - $start->getTimestamp() ) / HOUR_IN_SECONDS ) ) * $price;
+		case 'tag':
+		case 'besuch':
+			return $days * $price;
+		case 'nacht':
+			return max( 1, $days - 1 ) * $price;
+		default:
+			return 0;
+	}
+}
+
+/** Naknada (u centima) da se potvrđeni termin otkaže sada: 50 % procjene cijene ako početak za manje od 24 h, inače 0. */
+function dogsitter_cancel_fee_now_cents( $inquiry_id ) {
+	$start = dogsitter_parse_dt( (string) get_field( 'start_at', $inquiry_id ) );
+	if ( ! $start ) {
+		return 0;
+	}
+	$limit = new DateTimeImmutable( '+' . DOGSITTER_FREE_CANCEL_HOURS . ' hours', wp_timezone() );
+	return $start < $limit ? (int) round( dogsitter_estimate_cents( $inquiry_id ) * DOGSITTER_LATE_CANCEL_PERCENT / 100 ) : 0;
+}
+
 function dogsitter_inquiry_out( $post ) {
 	$st = wp_get_object_terms( $post->ID, 'inquiry_status', array( 'fields' => 'slugs' ) );
 	return array(
@@ -224,6 +262,9 @@ function dogsitter_inquiry_out( $post ) {
 		'message'              => (string) get_field( 'message', $post->ID ),
 		'status'               => is_wp_error( $st ) || ! $st ? '' : $st[0],
 		'price_cents_snapshot' => (int) get_field( 'price_cents_snapshot', $post->ID ),
+		// Naknada koju kupac plaća ako sada otkaže potvrđeni termin (samo dok je potvrđen i nije počeo) i naknada već zabilježena pri otkazivanju.
+		'cancel_fee_now_cents' => ( ! is_wp_error( $st ) && $st && 'bestaetigt' === $st[0] ) ? dogsitter_cancel_fee_now_cents( $post->ID ) : 0,
+		'cancellation_fee_cents' => (int) get_field( 'cancellation_fee_cents', $post->ID ),
 		'created_at'           => get_post_time( 'Y-m-d H:i:s', false, $post ),
 	);
 }
@@ -307,8 +348,18 @@ add_action( 'rest_api_init', function () {
 					return dogsitter_error( 'appointment_past', 'Dieser Termin hat bereits begonnen und kann nicht mehr storniert werden.', 409 );
 				}
 			}
+			// PRAVILO: potvrđeni termin otkazan za manje od 24 h unaprijed ima naknadu od 50 % (vlasnica je može izmijeniti).
+			$fee = 'bestaetigt' === $st[0] ? dogsitter_cancel_fee_now_cents( $post->ID ) : 0;
+			// Sučelje šalje iznos koji je kupac vidio; ako je u međuvremenu prešla granica od 24 h, naknada se ne naplaćuje bez novog pristanka.
+			$expected = $req->get_param( 'expected_fee_cents' );
+			if ( null !== $expected && $fee > (int) $expected ) {
+				return dogsitter_error( 'cancel_fee_changed', 'Die Stornogebühr hat sich geändert.', 409 );
+			}
+			if ( $fee > 0 ) {
+				update_field( 'field_cancellation_fee_cents', $fee, $post->ID );
+			}
 			wp_set_object_terms( $post->ID, 'storniert', 'inquiry_status' );
-			do_action( 'dogsitter_inquiry_cancelled', $post->ID, $st[0] );
+			do_action( 'dogsitter_inquiry_cancelled', $post->ID, $st[0], $fee );
 			return dogsitter_inquiry_out( get_post( $post->ID ) );
 		},
 	) );
