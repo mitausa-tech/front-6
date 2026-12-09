@@ -19,7 +19,7 @@ Svi testovi završavaju s kodom izlaza 1 ako je ijedna provjera pala (0 inače),
 dira se samo vlastite zapise (testni kupac, pas `Rex<broj>`, dani s bilješkom `...-<broj>`), a cijena usluge koju test privremeno mijenja uvijek se vraća.
 Browser testovi dijele `tests/lib/browser.mjs` (pokretanje Edgea, čekanje na uvjet umjesto fiksnog „spavanja“, traženje kartice/retka po tekstu).
 
-Na Forgejou (`.forgejo/workflows/ci.yml`) se vrte samo provjere bez WordPressa i preglednika: lint, build, jedinični testovi, test kontakt servera i sintaksa PHP-a.
+CI nema (odlučeno 10.12.2026.): testovi se pokreću ručno prije objave.
 
 Browser testovi koriste Edge (`EDGE_PATH` za drugu putanju) preko Chrome DevTools protokola i Vite dev server na `:3000`
 (StrictMode je namjerno uključen).

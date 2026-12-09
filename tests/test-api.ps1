@@ -50,11 +50,11 @@ $r = Req POST '/dogsitter/v1/register' $null @{ email = 'nije-mail'; password = 
 Check 'neispravan e-mail' ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_email') "$($r.Code) $($r.Json.code)"
 $r = Req POST '/dogsitter/v1/register' $null @{ email = "short$rid@test.invalid"; password = 'kratko'; name = 'X' }
 Check 'prekratka lozinka' ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_password') "$($r.Code) $($r.Json.code)"
-$r = Req POST '/dogsitter/v1/register' $null @{ email = $emA; password = $pwA; name = 'Kunde Eins'; role = 'administrator' }
+$r = Req POST '/dogsitter/v1/register' $null @{ email = $emA; password = $pwA; name = 'Kunde Eins'; phone = '+43 660 1234567'; role = 'administrator' }
 Check 'registracija A (s pokusajem role=administrator)' ($r.Code -eq 200 -and $r.Json.success) "code=$($r.Code)"
-$r = Req POST '/dogsitter/v1/register' $null @{ email = $emB; password = $pwB; name = 'Kunde Zwei' }
+$r = Req POST '/dogsitter/v1/register' $null @{ email = $emB; password = $pwB; name = 'Kunde Zwei'; phone = '0660/7654321' }
 Check 'registracija B' ($r.Code -eq 200)
-$r = Req POST '/dogsitter/v1/register' $null @{ email = $emA; password = 'Drugi-Passwort-1'; name = 'Napadac' }
+$r = Req POST '/dogsitter/v1/register' $null @{ email = $emA; password = 'Drugi-Passwort-1'; name = 'Napadac'; phone = '+43 660 1234567' }
 Check 'ponovna registracija istog e-maila: isti generican odgovor' ($r.Code -eq 200 -and $r.Json.success)
 $rolesA = Wp user get $emA --field=roles
 Check 'uloga A je samo customer' ("$rolesA".Trim() -eq 'customer') "$rolesA"
@@ -315,7 +315,7 @@ Check 'otkazan upit: mimo REST-a (zamjena i dodavanje statusa) ostaje storniert,
 "=== prikaz (& u imenima), datumi u e-mailu, brisanje neobaveznih polja, vremenska zona ==="
 # WordPress sprema "&" kao "&amp;" (naslov psa kupca, ime korisnika); API i e-mailovi moraju vracati obican tekst.
 $emC = "c$rid@test.invalid"; $pwC = 'Test-Passwort-C1'
-Req POST '/dogsitter/v1/register' $null @{ email = $emC; password = $pwC; name = 'Anna & Bert' } | Out-Null
+Req POST '/dogsitter/v1/register' $null @{ email = $emC; password = $pwC; name = 'Anna & Bert'; phone = '+43 660 1111111' } | Out-Null
 $r = Login $emC $pwC
 Check 'prijava: user_display_name je obican tekst' ($r.Json.user_display_name -eq 'Anna & Bert') "$($r.Json.user_display_name)"
 $me = Req GET '/dogsitter/v1/me' $r.Json.token
@@ -357,7 +357,7 @@ Check 'vremenska zona: zadano Europe/Vienna, a ručni odabir (UTC) se poštuje' 
 $tmpMails = @()
 function NewUser($tag, $verify = $true) {
   $em = "$tag$rid@test.invalid"; $pw = "Test-Passwort-$($tag.ToUpper())1"
-  Req POST '/dogsitter/v1/register' $null @{ email = $em; password = $pw; name = "Test $tag" } | Out-Null
+  Req POST '/dogsitter/v1/register' $null @{ email = $em; password = $pw; name = "Test $tag"; phone = '+43 660 2222222' } | Out-Null
   $script:tmpMails += $em
   if ($verify) { PhpRun ('update_user_meta( get_user_by( "email", "' + $em + '" )->ID, "ds_email_verified", "1" ); echo "ok";') | Out-Null }
   [pscustomobject]@{ Email = $em; Pw = $pw; Token = (Login $em $pw).Json.token }
@@ -366,10 +366,10 @@ function UserPhp($em, $code) { "$(PhpRun ('$uid = get_user_by( "email", "' + $em
 
 # Ime pri registraciji: bez poveznica i oznaka
 foreach ($bad in 'Evil http://x.example', 'www.spam.at', 'spam.example', 'Anna@example.at', 'x{y}') {
-  $r = Req POST '/dogsitter/v1/register' $null @{ email = "bad$rid@test.invalid"; password = 'Test-Passwort-X1'; name = $bad }
+  $r = Req POST '/dogsitter/v1/register' $null @{ email = "bad$rid@test.invalid"; password = 'Test-Passwort-X1'; name = $bad; phone = '+43 660 3333333' }
   Check "ime '$bad' -> 400 invalid_name" ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_name') "$($r.Code) $($r.Json.code)"
 }
-$r = Req POST '/dogsitter/v1/register' $null @{ email = "n1$rid@test.invalid"; password = 'Test-Passwort-X1'; name = "Mag. Anna-Lena O'Brien (Müller)" }
+$r = Req POST '/dogsitter/v1/register' $null @{ email = "n1$rid@test.invalid"; password = 'Test-Passwort-X1'; name = "Mag. Anna-Lena O'Brien (Müller)"; phone = '+43 660 4444444' }
 $tmpMails += "n1$rid@test.invalid"
 Check 'ime s točkom, crticom, apostrofom, umlautom i zagradama je dopušteno' ($r.Code -eq 200 -and "$(Wp user get "n1$rid@test.invalid" --field=ID | Select-Object -Last 1)" -match '^\d+$')
 Check 'odbijena registracija ne stvara korisnika' ("$(Wp user list --search="bad$rid@test.invalid" --format=count | Select-Object -Last 1)".Trim() -eq '0')
@@ -460,6 +460,94 @@ if ( $d ) { wp_delete_post( $d->ID, true ); } if ( $q ) { wp_delete_post( $q->ID
 $res = UserPhp $f.Email ($phpDel -replace 'DOGF', $dogF -replace 'INQF', $inqF)
 Check 'brisanje s dodjelom sadrzaja: pas i upit ostaju (autor je vlasnica)' ($res -match 'user_gone=yes dog_author_is_owner=yes inquiry_author_is_owner=yes') $res
 $tmpMails = $tmpMails | Where-Object { $_ -ne $f.Email }
+
+# Telefonski broj: obavezan pri registraciji, mijenja ga samo vlasnica
+foreach ($badPhone in $null, '', 'abc', '12', '0660 123 (x)', ('1' * 40)) {
+  $body = @{ email = "ph$rid@test.invalid"; password = 'Test-Passwort-X1'; name = 'Phone Test' }; if ($null -ne $badPhone) { $body.phone = $badPhone }
+  $r = Req POST '/dogsitter/v1/register' $null $body
+  Check "telefon '$badPhone' -> 400 invalid_phone" ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_phone') "$($r.Code) $($r.Json.code)"
+}
+Check 'odbijena registracija zbog telefona ne stvara korisnika' ("$(Wp user list --search="ph$rid@test.invalid" --format=count | Select-Object -Last 1)".Trim() -eq '0')
+$uidA = (Wp user get $emA --field=ID | Select-Object -Last 1).Trim()
+$ownerUsers = (Req GET '/wp/v2/users?context=edit&roles=customer&per_page=100' $jO).Json
+$phoneA = ($ownerUsers | Where-Object { $_.id -eq [int]$uidA }).phone
+Check 'vlasnica vidi telefon kupca na /wp/v2/users' ($phoneA -eq '+43 660 1234567') "$phoneA"
+Check 'kupac ne vidi /wp/v2/users (ni svoj telefon)' ((Req GET "/wp/v2/users/$uidA?context=edit" $jA).Code -eq 403)
+Check 'kupac ne moze promijeniti svoj telefon preko /wp/v2' ((Req POST "/wp/v2/users/$uidA" $jA @{ phone = '+43 1 2345678' }).Code -eq 403)
+$r = Req POST "/wp/v2/users/$uidA" $jO @{ phone = '+43 664 9998877' }
+Check 'vlasnica mijenja telefon kupca' ($r.Code -eq 200 -and $r.Json.phone -eq '+43 664 9998877') "$($r.Code) $($r.Json.phone)"
+$r = Req POST "/wp/v2/users/$uidA" $jO @{ phone = 'nije broj' }
+Check 'vlasnica ne moze spremiti neispravan telefon' ($r.Code -eq 400) "$($r.Code)"
+Check 'telefon nije u odgovoru /me, prijave ni u tokenu' (-not (((Req GET '/dogsitter/v1/me' $jA).Raw) + ((Login $emA $pwA).Raw) + (Payload $jA | ConvertTo-Json -Compress) -match '9998877'))
+
+# Otkazivanje potvrdjenog termina: besplatno do 24 h prije pocetka, kasnije 50 % procjene cijene
+$g = NewUser 'g'
+$dogG = (Req POST '/dogsitter/v1/my/dogs' $g.Token @{ name = 'Fee'; sex = 'male' }).Json.id
+$phpFee = @'
+$dog = DOGID; $svc = SVCID;
+$mk = function ( $status, $modify, $hours ) use ( $uid, $dog, $svc ) {
+	$start = new DateTimeImmutable( $modify, wp_timezone() );
+	$end   = $start->modify( "+$hours hours" );
+	$id = wp_insert_post( array( 'post_type' => 'inquiry', 'post_status' => 'private', 'post_author' => $uid, 'post_title' => 'Gebuehr' ) );
+	update_field( 'field_dog', $dog, $id ); update_field( 'field_service', $svc, $id ); update_field( 'field_price_cents_snapshot', 1800, $id );
+	update_field( 'field_start_at', $start->format( 'Y-m-d H:i:s' ), $id ); update_field( 'field_end_at', $end->format( 'Y-m-d H:i:s' ), $id );
+	wp_set_object_terms( $id, $status, 'inquiry_status' );
+	return $id;
+};
+echo implode( ',', array( $mk( 'bestaetigt', '+2 hours', 3 ), $mk( 'bestaetigt', '+3 days', 3 ), $mk( 'neu', '+2 hours', 3 ), $mk( 'bestaetigt', '+23 hours 50 minutes', 1 ), $mk( 'bestaetigt', '+24 hours 30 minutes', 1 ) ) );
+'@
+$fids = (UserPhp $g.Email ($phpFee -replace 'DOGID', $dogG -replace 'SVCID', $sid['WALK'])).Trim().Split(',') | Select-Object -Last 5
+$late, $early, $openLate, $edgeIn, $edgeOut = $fids
+$mine = (Req GET '/dogsitter/v1/my/inquiries' $g.Token).Json
+Check 'popis: naknada "sada" za potvrdjeni termin za 2 h = 3 sata x 18,00 / 2 = 27,00' (($mine | Where-Object { $_.id -eq [int]$late }).cancel_fee_now_cents -eq 2700) "$(($mine | Where-Object { $_.id -eq [int]$late }).cancel_fee_now_cents)"
+Check 'popis: termin za 3 dana nema naknadu' (($mine | Where-Object { $_.id -eq [int]$early }).cancel_fee_now_cents -eq 0)
+Check 'popis: nepotvrdjen upit nema naknadu' (($mine | Where-Object { $_.id -eq [int]$openLate }).cancel_fee_now_cents -eq 0)
+Check 'granica: za 23 h 50 min naknada, za 24 h 30 min bez naknade' (($mine | Where-Object { $_.id -eq [int]$edgeIn }).cancel_fee_now_cents -eq 900 -and ($mine | Where-Object { $_.id -eq [int]$edgeOut }).cancel_fee_now_cents -eq 0)
+$feeRe = 'Stornogeb.{1,4}hr'   # bez umlauta: konzola mijenja kodiranje
+$n = [regex]::Matches((MailLog), $feeRe).Count
+$r = Req POST "/dogsitter/v1/my/inquiries/$late/cancel" $g.Token
+Check 'kasno otkazivanje (< 24 h): storniert i naknada 50 % = 27,00' ($r.Code -eq 200 -and $r.Json.status -eq 'storniert' -and $r.Json.cancellation_fee_cents -eq 2700 -and $r.Json.cancel_fee_now_cents -eq 0) "$($r.Code) $($r.Json.cancellation_fee_cents)"
+Check 'e-mail vlasnici navodi naknadu' ([regex]::Matches((MailLog), 'Stornogeb.{1,4}hr .{1,8}27,00 \(50 %').Count -ge 1 -and [regex]::Matches((MailLog), $feeRe).Count -eq $n + 1)
+$r = Req POST "/dogsitter/v1/my/inquiries/$early/cancel" $g.Token
+Check 'rano otkazivanje (> 24 h): bez naknade' ($r.Code -eq 200 -and $r.Json.cancellation_fee_cents -eq 0) "$($r.Code) $($r.Json.cancellation_fee_cents)"
+$r = Req POST "/dogsitter/v1/my/inquiries/$openLate/cancel" $g.Token
+Check 'otkazivanje nepotvrdjenog upita: bez naknade' ($r.Code -eq 200 -and $r.Json.cancellation_fee_cents -eq 0) "$($r.Code)"
+$ownerView = (Req GET "/wp/v2/inquiry/$late" $jO).Json
+Check 'vlasnica vidi naknadu (ACF cancellation_fee_cents)' ($ownerView.acf.cancellation_fee_cents -eq 2700) "$($ownerView.acf.cancellation_fee_cents)"
+$r = Req POST "/wp/v2/inquiry/$late" $jO @{ acf = @{ cancellation_fee_cents = 0 } }
+Check 'vlasnica moze izmijeniti naknadu (npr. oprostiti)' ($r.Code -eq 200 -and $r.Json.acf.cancellation_fee_cents -eq 0) "$($r.Code)"
+
+# Potvrda upita za psa koji nema (vise) upoznavanje je blokirana
+$h = NewUser 'h'
+$dogH = (Req POST '/dogsitter/v1/my/dogs' $h.Token @{ name = 'Blocked'; sex = 'male' }).Json.id
+$phpBlock = @'
+$mk = function ( $svc ) use ( $uid ) {
+	$id = wp_insert_post( array( 'post_type' => 'inquiry', 'post_status' => 'private', 'post_author' => $uid, 'post_title' => 'Blokiert' ) );
+	update_field( 'field_dog', DOGID, $id ); update_field( 'field_service', $svc, $id );
+	update_field( 'field_start_at', '2099-01-01 10:00:00', $id ); update_field( 'field_end_at', '2099-01-01 11:00:00', $id );
+	wp_set_object_terms( $id, 'neu', 'inquiry_status' );
+	return $id;
+};
+echo $mk( WALKID ) . ',' . $mk( MEETID );
+'@
+$bids = (UserPhp $h.Email ($phpBlock -replace 'DOGID', $dogH -replace 'WALKID', $sid['WALK'] -replace 'MEETID', $sid['MEET_AND_GREET'])).Trim().Split(',') | Select-Object -Last 2
+$blkWalk, $blkMeet = $bids
+$r = Req POST "/wp/v2/inquiry/$blkWalk" $jO @{ inquiry_status = @($conf) }
+Check 'potvrda Gassi za psa bez upoznavanja -> 409 meet_and_greet_required' ($r.Code -eq 409 -and $r.Json.code -eq 'meet_and_greet_required') "$($r.Code) $($r.Json.code)"
+Check 'upit ostaje neu' ((Req GET '/dogsitter/v1/my/inquiries' $h.Token).Json | Where-Object { $_.id -eq [int]$blkWalk -and $_.status -eq 'neu' })
+$r = Req POST "/wp/v2/inquiry/$blkMeet" $jO @{ inquiry_status = @($conf) }
+Check 'potvrda samog upoznavanja je uvijek moguca' ($r.Code -eq 200) "$($r.Code)"
+UserPhp $h.Email ('update_field( "field_meet_and_greet_done", 1, ' + $dogH + ' ); update_field( "field_compatible_with_meda", "no", ' + $dogH + ' ); echo "ok";') | Out-Null
+$r = Req POST "/wp/v2/inquiry/$blkWalk" $jO @{ inquiry_status = @($conf) }
+Check 'upoznavanje obavljeno, ali "Passt zu Meda" = nein -> i dalje blokirano' ($r.Code -eq 409) "$($r.Code)"
+UserPhp $h.Email ('update_field( "field_compatible_with_meda", "yes", ' + $dogH + ' ); echo "ok";') | Out-Null
+$r = Req POST "/wp/v2/inquiry/$blkWalk" $jO @{ inquiry_status = @($conf) }
+Check 'upoznavanje obavljeno i "Passt zu Meda" = ja -> potvrda prolazi' ($r.Code -eq 200) "$($r.Code)"
+$r = Req POST "/wp/v2/inquiry/$blkWalk" $jO @{ acf = @{ owner_note = 'Notiz' } }
+Check 'vec potvrdjeni upit: izmjena napomene prolazi' ($r.Code -eq 200) "$($r.Code)"
+UserPhp $h.Email ('update_field( "field_meet_and_greet_done", 0, ' + $dogH + ' ); echo "ok";') | Out-Null
+$r = Req POST "/wp/v2/inquiry/$blkWalk" $jO @{ inquiry_status = @($conf) }
+Check 'vec potvrdjeni upit: ponovno slanje istog statusa nije blokirano' ($r.Code -eq 200) "$($r.Code)"
 
 # XML-RPC ne odgovara
 $x = & curl.exe -s -o NUL -w '%{http_code}' -X POST -d '<?xml version="1.0"?><methodCall><methodName>system.listMethods</methodName></methodCall>' "$($base -replace '/wp-json$','')/xmlrpc.php"

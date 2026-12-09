@@ -6,6 +6,7 @@ import { adminPassword, api, euro, lastToken, launch, mailLog, ownerToken, token
 
 const rid = Date.now().toString().slice(-7);
 const EMAIL = `ui${rid}@test.invalid`;
+const PHONE = '+43 660 5551234';
 const PW1 = 'Test-Passwort-A1';
 const DOG = `Rex${rid}`;
 const Y = new Date().getFullYear() + 5;
@@ -32,7 +33,7 @@ const extraDaysOff = []; // ID-ovi dana koje test stvara preko API-ja (uvijek se
 try {
   // ---- kupac: registracija, potvrda, pas, upit za upoznavanje
   await go('/registrieren');
-  await setVal('r-name', 'UI Testkunde'); await setVal('r-email', EMAIL); await setVal('r-password', PW1); await submitForm();
+  await setVal('r-name', 'UI Testkunde'); await setVal('r-email', EMAIL); await setVal('r-phone', PHONE); await setVal('r-password', PW1); await submitForm();
   await waitFor(() => lastToken(EMAIL, 'email-bestaetigen'));
   await go(`/email-bestaetigen?token=${lastToken(EMAIL, 'email-bestaetigen')}`);
   await waitForText(/ist bestätigt/);
@@ -63,6 +64,7 @@ try {
   check('dashboard: broj novih upita >= 1', /[1-9]\d*\s*Neue Anfragen/.test(t), t.replace(/\n/g, ' | ').slice(0, 200));
   await go('/dashboard/anfragen');
   check('anfragen: prikazan kupac i datum', await existsIn(['UI Testkunde', `${shown(3, 1)}, 10:00`]));
+  check('anfragen: uz kupca je njegov telefon', await existsIn(['UI Testkunde', `Telefon: ${PHONE}`]));
   check('anfragen: bilješka vlasnice vidljiva i prazna', (await evalJs(`document.querySelector('textarea[id^=note-]').value`)) === '');
   check('anfragen: "Speichern" za bilješku je isključen dok nema izmjene', await evalJs(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Speichern').disabled`));
   await setIn(['UI Testkunde'], 'textarea', `Notiz-${rid}`);
@@ -97,6 +99,15 @@ try {
   t = await text();
   const years = new Date().getFullYear() - 2020;
   check('kunden: pas s dobi umjesto godine, spolom, veličinom i cijepljenjem', t.includes(DOG) && t.includes(`${years} Jahre`) && /Hündin/.test(t) && /mittel/.test(t) && /Impfung gültig bis 01\.01\.2020 \(abgelaufen\)/.test(t), t.replace(/\n/g, ' | ').slice(t.indexOf(DOG), t.indexOf(DOG) + 200));
+  const me = await api('GET', '/dogsitter/v1/me', customerTok);
+  check('kunden: telefon kupca iz registracije prikazan', (await evalJs(`document.getElementById('p-${me.id}')?.value`)) === PHONE);
+  await setVal(`p-${me.id}`, '+43 664 7778899');
+  await clickNear(`#p-${me.id}`, 'Speichern');
+  await waitForText(/Gespeichert/);
+  check('kunden: vlasnica mijenja telefon, sprema se u WordPressu', (await api('GET', `/wp/v2/users/${me.id}?context=edit`, ownerTok)).phone === '+43 664 7778899');
+  await setVal(`p-${me.id}`, 'nije broj');
+  await clickNear(`#p-${me.id}`, 'Speichern');
+  check('kunden: neispravan telefon se odbija porukom', await waitForText(/gültige Telefonnummer/));
   await evalJs(`document.getElementById('m-${dog.id}').click()`);
   await setVal(`c-${dog.id}`, 'yes');
   await clickNear(`#m-${dog.id}`, 'Speichern');
@@ -203,6 +214,44 @@ try {
   const after = (await api('GET', '/dogsitter/v1/my/inquiries', customerTok)).find((i) => i.id === stale.id);
   check('otkazan upit ostaje storniert', after.status === 'storniert', after.status);
 
+  // ---- kasno otkazivanje: potvrđeni termin za 2 sata -> naknada 50 % (kupac vidi iznos prije i poslije, vlasnica ga vidi)
+  const viennaIn = (hours) => new Date(Date.now() + hours * 3600000).toLocaleString('sv-SE', { timeZone: 'Europe/Vienna' }).slice(0, 16);
+  const lateInq = await api('POST', '/dogsitter/v1/my/inquiries', customerTok, { dog_id: dog.id, service_id: gassi.id, start_at: viennaIn(2), message: `Fee-${rid}` });
+  const earlyInq = await api('POST', '/dogsitter/v1/my/inquiries', customerTok, { dog_id: dog.id, service_id: gassi.id, start_at: `${day(4, 10)} 10:00`, message: `Free-${rid}` });
+  await api('POST', `/wp/v2/inquiry/${lateInq.id}`, ownerTok, { inquiry_status: [(await api('GET', '/wp/v2/inquiry_status', ownerTok)).find((s) => s.slug === 'bestaetigt').id] });
+  await api('POST', `/wp/v2/inquiry/${earlyInq.id}`, ownerTok, { inquiry_status: [(await api('GET', '/wp/v2/inquiry_status', ownerTok)).find((s) => s.slug === 'bestaetigt').id] });
+  const fee = Math.round(originalCents / 2);
+  await logout();
+  await login(EMAIL, PW1);
+  await go('/konto/anfragen');
+  check('kupac: termin za 2 h upozorava na naknadu prije otkazivanja', await existsIn([`Fee-${rid}`, `Stornogebühr von €\u00a0${euro(fee)} an (50 % des Preises)`]), euro(fee));
+  check('kupac: termin za više od 24 h je „kostenlos stornierbar“', await existsIn([`Free-${rid}`, 'Kostenlos stornierbar bis 24 Stunden vor Beginn']));
+  await evalJs('window.__confirmMsg = null; window.confirm = (m) => { window.__confirmMsg = m; return true; }');
+  await clickIn([`Fee-${rid}`], 'Stornieren');
+  check('kupac: potvrda otkazivanja navodi iznos naknade', await waitFor(() => evalJs(`window.__confirmMsg`)) && (await evalJs('window.__confirmMsg')).includes(`€\u00a0${euro(fee)}`), await evalJs('window.__confirmMsg'));
+  check('kupac: nakon otkazivanja prikazana je naknada', await waitFor(() => existsIn([`Fee-${rid}`, `Stornogebühr: €\u00a0${euro(fee)}`])));
+  await clickIn([`Free-${rid}`], 'Stornieren');
+  check('kupac: otkazivanje u roku je besplatno (bez naknade)', await waitFor(async () => (await existsIn([`Free-${rid}`, 'Storniert'])) && !(await existsIn([`Free-${rid}`, 'Stornogebühr:']))));
+  await logout();
+  await login('owner', OWNER_PW);
+  await go('/dashboard/anfragen');
+  await clickBtn('Storniert');
+  check('vlasnica: naknada pri otkazivanju vidljiva na kartici', await waitFor(() => existsIn([`Fee-${rid}`, `Stornogebühr: €\u00a0${euro(fee)}`])));
+  check('e-mail vlasnici navodi Stornogebühr za ovaj upit', new RegExp(`${DOG}[\\s\\S]{0,400}?Stornogeb\\S+ €\\s${euro(fee)} \\(50 %`).test(mailLog()));
+
+  // ---- naknada koju je kupac vidio je ugovor: ako je granica od 24 h prešla otkako je stranica učitana, poslužitelj traži novu potvrdu
+  const bestaetigtId = (await api('GET', '/wp/v2/inquiry_status', ownerTok)).find((s2) => s2.slug === 'bestaetigt').id;
+  const staleInq = await api('POST', '/dogsitter/v1/my/inquiries', customerTok, { dog_id: dog.id, service_id: gassi.id, start_at: viennaIn(3), message: `Stale-${rid}` });
+  await api('POST', `/wp/v2/inquiry/${staleInq.id}`, ownerTok, { inquiry_status: [bestaetigtId] });
+  const refused = await api('POST', `/dogsitter/v1/my/inquiries/${staleInq.id}/cancel`, customerTok, { expected_fee_cents: 0 });
+  check('cancel s „besplatno“ koje više ne vrijedi -> 409 cancel_fee_changed', refused.code === 'cancel_fee_changed', JSON.stringify(refused).slice(0, 120));
+  check('...i termin ostaje potvrđen', (await api('GET', '/dogsitter/v1/my/inquiries', customerTok)).find((i) => i.id === staleInq.id).status === 'bestaetigt');
+  const accepted = await api('POST', `/dogsitter/v1/my/inquiries/${staleInq.id}/cancel`, customerTok, { expected_fee_cents: fee });
+  check('cancel s točnim iznosom naknade prolazi', accepted.status === 'storniert' && accepted.cancellation_fee_cents === fee, JSON.stringify(accepted).slice(0, 120));
+
+  // upit za Gassi koji će ostati „neu“ dok pas ne izgubi upoznavanje (stvara se dok je pas još odobren)
+  const pendingWalk = await api('POST', '/dogsitter/v1/my/inquiries', customerTok, { dog_id: dog.id, service_id: gassi.id, start_at: `${day(5, 9)} 10:00`, message: `Block-${rid}` });
+
   // ---- starija stranica "Kunden": spremanje napomene ne smije vratiti ponisteno upoznavanje
   await go('/dashboard/kunden');
   await api('PUT', `/dogsitter/v1/my/dogs/${dog.id}`, customerTok, { breed: 'Kangal' });
@@ -212,6 +261,18 @@ try {
   const [changedDog] = await api('GET', '/dogsitter/v1/my/dogs', customerTok);
   check('spremljena napomena ne vraca upoznavanje', changedDog.meet_and_greet_done === false && changedDog.compatible_with_meda === 'pending', changedDog.compatible_with_meda);
   check('red nakon spremanja pokazuje stvarno stanje', await evalJs(`document.getElementById('m-${dog.id}').checked === false && document.getElementById('c-${dog.id}').value === 'pending' && document.getElementById('n-${dog.id}').value === 'Notiz'`));
+
+  // ---- pas je izgubio upoznavanje (izmjena kupca gore): neu se ne može potvrditi, potvrđeni se označava, vlasnica može otkazati
+  await go('/dashboard/anfragen');
+  check('neu za psa bez upoznavanja: „Bestätigen“ je isključen s objašnjenjem', await existsIn([`Block-${rid}`, 'Kann nicht bestätigt werden']) && (await evalJs(`(() => { const c = [...document.querySelectorAll('.card')].find((x) => x.textContent.includes('Block-${rid}')); return [...c.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Bestätigen').disabled; })()`)));
+  const blocked = await api('POST', `/wp/v2/inquiry/${pendingWalk.id}`, ownerTok, { inquiry_status: [bestaetigtId] });
+  check('backend takoder odbija potvrdu (409 meet_and_greet_required)', blocked.code === 'meet_and_greet_required', JSON.stringify(blocked).slice(0, 100));
+  await clickBtn('Bestätigt');
+  check('potvrđeni upit za psa bez upoznavanja je označen upozorenjem', await waitFor(() => existsIn([DOG, `${shown(3, 6)}`, 'Der Termin ist bestätigt, aber der Hund hat das Kennenlernen nicht (mehr) bestanden'])));
+  await evalJs('window.confirm = () => true');
+  await clickIn([DOG, shown(3, 6)], 'Stornieren');
+  check('vlasnica otkazuje potvrđeni termin (iznimka i nakon početka)', await waitFor(async () => !(await existsIn([DOG, shown(3, 6)]))));
+  check('kupac dobiva e-mail o otkazivanju od vlasnice', await waitFor(() => mailTo('Betreff: Ihre Anfrage: Storniert'), 8000));
 
   // ---- čišćenje vlastitog slobodnog dana
   await go('/dashboard/freie-tage');

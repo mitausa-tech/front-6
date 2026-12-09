@@ -15,7 +15,10 @@ const startDate = `${new Date().getFullYear() + 5}-03-01`;
 
 // --- registracija
 await go('/registrieren');
-await setVal('r-name', 'UI Testkunde'); await setVal('r-email', EMAIL); await setVal('r-password', PW1);
+await setVal('r-name', 'UI Testkunde'); await setVal('r-email', EMAIL); await setVal('r-password', PW1); await setVal('r-phone', 'abc');
+await submitForm();
+check('registracija: neispravan telefon se odbija porukom', await waitForText(/gültige Telefonnummer/));
+await setVal('r-phone', '+43 660 1234567');
 await submitForm();
 check('registracija: poruka o potvrdi e-maila', await waitForText(/Bitte prüfen Sie Ihr E-Mail-Postfach/));
 await waitFor(() => lastToken(EMAIL, 'email-bestaetigen'));
@@ -70,6 +73,7 @@ await waitFor(() => evalJs(`document.querySelectorAll('#q-service option').lengt
 const opts = JSON.parse(await evalJs(`JSON.stringify([...document.querySelectorAll('#q-service option')].map((o) => o.textContent))`));
 check('usluge osim upoznavanja skrivene (UX)', opts.length === 2 && /Kennenlernen/.test(opts[1]) && /kostenlos/.test(opts[1]), JSON.stringify(opts));
 check('objasnjenje zasto su skrivene', /erst nach dem Kennenlernen/.test(await text()));
+check('obrazac za upit navodi pravilo otkazivanja (24 h, 50 %)', /24 Stunden vor Beginn kostenlos stornierbar, danach fallen 50 % des Preises an/.test(await text()));
 check('početak se ne može odabrati u prošlosti (min)', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(await evalJs(`document.getElementById('q-start').min`)));
 await setVal('q-service', await evalJs(`document.querySelector('#q-service option:not([value=""])').value`));
 await setVal('q-start', `${startDate}T10:00`);

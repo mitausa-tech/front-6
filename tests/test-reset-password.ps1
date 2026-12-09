@@ -38,7 +38,7 @@ $em = "reset$rid@test.invalid"
 
 "=== Passwort vergessen ==="
 # kupac: registracija + potvrda e-maila
-$r = Req POST '/dogsitter/v1/register' $null @{ email = $em; password = $pw1; name = 'Reset Test' }
+$r = Req POST '/dogsitter/v1/register' $null @{ email = $em; password = $pw1; name = 'Reset Test'; phone = '+43 660 5555555' }
 Check 'registracija' ($r.Code -eq 200)
 $vt = LogToken $em
 $r = Req POST '/dogsitter/v1/verify-email' $null @{ token = $vt }
