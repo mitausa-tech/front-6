@@ -172,6 +172,7 @@ at.siladi.dogsitter/
 │   ├── index.jsx              ← ulazna točka: montira React u #root
 │   ├── App.jsx                ← popis ruta (adresa → stranica)
 │   ├── components/
+│   │   ├── Blocks.jsx         ← tekst iz WordPressa (odlomci, naslovi, popisi) bez `dangerouslySetInnerHTML`
 │   │   ├── Layout.jsx         ← okvir svake stranice: Header, SubNav, <main>, Footer
 │   │   ├── Picture.jsx        ← prikaz slike prema „slotu“
 │   │   └── ProtectedRoute.jsx ← čuvar ruta za prijavljene/uloge
@@ -189,8 +190,11 @@ at.siladi.dogsitter/
 │   │   ├── customer.js        ← funkcije za kupca: registracija, psi, upiti
 │   │   └── owner.js           ← funkcije za vlasnicu: svi upiti, kupci, usluge, slobodni dani
 │   ├── utils/
-│   │   ├── format.js          ← cijene i datumi u de-AT obliku
-│   │   └── text.js            ← HTML → običan tekst, tekst → odlomci
+│   │   ├── format.js          ← cijene i datumi u de-AT obliku (unos „1.800,00“, datumi iz wp-admina)
+│   │   ├── estimate.js        ← procjena cijene u obrascu za upit
+│   │   ├── appointments.js    ← nadolazeći potvrđeni termini, poredani po početku
+│   │   ├── dog.js             ← dob psa, tekst o cijepljenju i upoznavanju
+│   │   └── text.js            ← HTML → običan tekst i blokovi (odlomak, naslov, popis)
 │   ├── pages/
 │   │   ├── public/            ← Home, Services, Contact, LegalPage
 │   │   ├── account/           ← Register, SignIn, ForgotPassword, ResetPassword, VerifyEmail,
@@ -220,7 +224,8 @@ at.siladi.dogsitter/
 │   │   └── sync-acf.php          ← isto što i ACF → Sync, iz naredbenog retka
 │   └── seed/seed.php             ← početni podaci (usluge, stranice…)
 │
-└── tests/                     ← ručno pokretani testovi (vidi poglavlje 14)
+├── .forgejo/workflows/ci.yml  ← CI: lint, build, jedinični testovi, kontakt server, sintaksa PHP-a
+└── tests/                     ← testovi (vidi poglavlje 14); tests/lib/browser.mjs je zajednički dio browser testova
 ```
 
 Mape koje **nastaju** i **nisu** u gitu: `node_modules/` (preuzeti paketi), `build/` (rezultat `npm run build`), `.env` (tvoje tajne).
@@ -763,7 +768,7 @@ Dodaci koje treba **ručno** instalirati u wp-adminu: **ACF** (≥ 6.1) i **JWT 
 | Datoteka | Što radi |
 | -------- | -------- |
 | [`dogsitter-core.php`](../wordpress/plugins/dogsitter-core/dogsitter-core.php) | Ulaz; učitava ostale datoteke; ACF putanje; prisiljava `private` status. |
-| [`includes/security.php`](../wordpress/plugins/dogsitter-core/includes/security.php) | Uloga `customer`; zabrana wp-admina za kupce; pravila pristupa REST-u (`rest_pre_dispatch`); CORS samo prema adresi frontenda; XML-RPC isključen; kaskadno brisanje (brisanjem kupca nestaju psi/upiti); otkazan upit je konačan (`409 inquiry_cancelled`); opće (ne-otkrivajuće) poruke prijave. |
+| [`includes/security.php`](../wordpress/plugins/dogsitter-core/includes/security.php) | Uloga `customer`; zabrana wp-admina za kupce; pravila pristupa REST-u (`rest_pre_dispatch`); CORS samo prema adresi frontenda; kaskadno brisanje (brisanjem kupca nestaju psi/upiti, osim kad se u wp-adminu odabere „dodijeli sadržaj drugome“); XML-RPC potpuno isključen (`403`); ograničenja slanja (e-mailovi i upiti po 24 h); otkazan upit je konačan (`409 inquiry_cancelled`); opće (ne-otkrivajuće) poruke prijave. |
 | [`includes/jwt.php`](../wordpress/plugins/dogsitter-core/includes/jwt.php) | U odgovor prijave dodaje `role` i `email_verified`; token vrijedi 7 dana; opoziv tokena preko `ds_tokens_valid_after`; neuspjela prijava → `403 invalid_credentials`. |
 | [`includes/mail.php`](../wordpress/plugins/dogsitter-core/includes/mail.php) | E-mailovi: potvrda adrese, nova lozinka, novi upit i otkazivanje (vlasnici), promjena statusa (kupcu). **U lokalnom okruženju se e-mail NE šalje**, nego se upisuje u PHP log kontejnera. |
 | [`includes/auth.php`](../wordpress/plugins/dogsitter-core/includes/auth.php) | `register`, `verify-email`, `resend-verification`, `me`; token potvrde vrijedi 48 h. |
@@ -951,6 +956,7 @@ Detalji i točne naredbe: [`tests/README.md`](../tests/README.md). Testovi koris
 | ------- | -------------- | ---------- |
 | `test-api.ps1` | registracija, potvrda e-maila, JWT, pravila upita, zaštita REST-a, e-mailovi | `powershell -File tests\test-api.ps1` |
 | `test-reset-password.ps1` | zaboravljena lozinka, opoziv starih JWT-ova | `powershell -File tests\test-reset-password.ps1` |
+| `test-utils.mjs` | čiste funkcije (cijene, datumi, procjena, tekst) | `npm run test:unit` |
 | `test-contact-server.mjs` | `server.js` uz lažni Resend (port 3011/4010) | `npm run build`, zatim `node tests/test-contact-server.mjs` |
 | `browser-public.mjs`, `browser-auth.mjs` | javne stranice; zaštićene rute i prijava | pokrenuti `npm run web`, zatim `node tests/browser-public.mjs` |
 | `browser-account.mjs`, `browser-dashboard.mjs` | cijeli tok kupca i vlasnice | isto, uz Docker i seed |
