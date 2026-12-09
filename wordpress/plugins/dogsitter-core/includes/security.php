@@ -18,6 +18,25 @@ function dogsitter_plain( $text ) {
 	return html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 }
 
+const DOGSITTER_MAX_MAILS_PER_DAY = 5; // PRAVILO: najviše e-mailova dnevno po računu i vrsti (potvrda adrese, nova lozinka)
+
+/** Ima li račun još slobodnih e-mailova danas? `$key` je meta ključ s vremenima slanja. */
+function dogsitter_mail_quota_left( $user_id, $key ) {
+	$recent = array_filter( (array) get_user_meta( $user_id, $key, true ), function ( $t ) {
+		return (int) $t > time() - DAY_IN_SECONDS;
+	} );
+	return count( $recent ) < DOGSITTER_MAX_MAILS_PER_DAY;
+}
+
+/** Bilježi slanje e-maila (i briše zapise starije od 24 sata). */
+function dogsitter_mail_quota_record( $user_id, $key ) {
+	$recent   = array_filter( (array) get_user_meta( $user_id, $key, true ), function ( $t ) {
+		return (int) $t > time() - DAY_IN_SECONDS;
+	} );
+	$recent[] = time();
+	update_user_meta( $user_id, $key, array_values( $recent ) );
+}
+
 /** Je li korisnik kupac (uloga `customer`)? Uloga se čita samo iz baze, nikad iz zahtjeva. */
 function dogsitter_is_customer( $user_id = 0 ) {
 	$user = $user_id ? get_userdata( $user_id ) : wp_get_current_user();
@@ -169,13 +188,27 @@ add_action( 'rest_api_init', function () {
 	} );
 }, 15 );
 
-// XML-RPC nije potreban (dodatna površina za napade na lozinke).
+// XML-RPC nije potreban (dodatna površina za napade na lozinke): xmlrpc.php ne odgovara ni na što, a „X-Pingback“ se ne šalje.
 add_filter( 'xmlrpc_enabled', '__return_false' );
+add_filter( 'wp_headers', function ( $headers ) {
+	unset( $headers['X-Pingback'] );
+	return $headers;
+} );
+if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) {
+	status_header( 403 );
+	header( 'Content-Type: text/plain; charset=utf-8' );
+	echo 'XML-RPC ist deaktiviert.';
+	exit;
+}
 
 /**
  * Brisanje korisnika briše i njegove pse i upite (inače bi ostali osobni podaci bez vlasnika; GDPR).
+ * Ako vlasnica u wp-adminu izričito odabere „sadržaj dodijeli drugome“ (`$reassign`), WordPress ga prebacuje na tog korisnika i ne diramo ga.
  */
-add_action( 'delete_user', function ( $user_id ) {
+add_action( 'delete_user', function ( $user_id, $reassign = null ) {
+	if ( null !== $reassign && 0 !== (int) $reassign ) {
+		return;
+	}
 	$ids = get_posts( array(
 		'post_type'   => array( 'dog', 'inquiry' ),
 		'post_status' => 'any',
@@ -186,7 +219,7 @@ add_action( 'delete_user', function ( $user_id ) {
 	foreach ( $ids as $id ) {
 		wp_delete_post( $id, true );
 	}
-} );
+}, 10, 2 );
 
 /**
  * wp-login.php (javno na WordPress adresi) ne smije otkrivati postoji li račun:

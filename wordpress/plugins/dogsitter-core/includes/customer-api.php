@@ -12,6 +12,7 @@ const DOGSITTER_MAX_DOGS         = 10;  // PRAVILO: najviše pasa po kupcu
 const DOGSITTER_MAX_OPEN_INQUIRY = 10;  // PRAVILO: najviše otvorenih (neu) upita po kupcu
 const DOGSITTER_MAX_RANGE_DAYS   = 60;  // PRAVILO: najdulji upit u danima
 const DOGSITTER_MAX_TEXT         = 2000;
+const DOGSITTER_MAX_INQUIRIES_PER_DAY = 20; // PRAVILO: najviše novih upita po kupcu u 24 sata (svaki šalje e-mail vlasnici)
 
 function dogsitter_customer_permission() {
 	if ( ! is_user_logged_in() ) {
@@ -299,6 +300,13 @@ add_action( 'rest_api_init', function () {
 			if ( is_wp_error( $st ) || ! $st || ! in_array( $st[0], array( 'neu', 'bestaetigt' ), true ) ) {
 				return dogsitter_error( 'not_cancellable', 'Diese Anfrage kann nicht storniert werden.', 409 );
 			}
+			// PRAVILO: potvrđeni termin koji je već počeo više se ne može otkazati (otvoreni upit može, da ne ostane među „otvorenima“).
+			if ( 'bestaetigt' === $st[0] ) {
+				$start = dogsitter_parse_dt( (string) get_field( 'start_at', $post->ID ) );
+				if ( $start && $start <= new DateTimeImmutable( 'now', wp_timezone() ) ) {
+					return dogsitter_error( 'appointment_past', 'Dieser Termin hat bereits begonnen und kann nicht mehr storniert werden.', 409 );
+				}
+			}
 			wp_set_object_terms( $post->ID, 'storniert', 'inquiry_status' );
 			do_action( 'dogsitter_inquiry_cancelled', $post->ID, $st[0] );
 			return dogsitter_inquiry_out( get_post( $post->ID ) );
@@ -404,6 +412,12 @@ function dogsitter_create_inquiry( WP_REST_Request $req ) {
 		'tax_query' => array( array( 'taxonomy' => 'inquiry_status', 'field' => 'slug', 'terms' => 'neu' ) ) ) );
 	if ( count( $open ) >= DOGSITTER_MAX_OPEN_INQUIRY ) { // PRAVILO
 		return dogsitter_error( 'too_many_open_inquiries', 'Zu viele offene Anfragen.', 409 );
+	}
+	// PRAVILO: ograničenje u 24 sata (računaju se i otkazani upiti, pa ograničava i slanje i otkazivanje).
+	$recent = get_posts( array( 'post_type' => 'inquiry', 'post_status' => array( 'private', 'trash' ), 'author' => $user->ID, 'numberposts' => DOGSITTER_MAX_INQUIRIES_PER_DAY, 'fields' => 'ids',
+		'date_query' => array( array( 'column' => 'post_date_gmt', 'after' => '24 hours ago' ) ) ) );
+	if ( count( $recent ) >= DOGSITTER_MAX_INQUIRIES_PER_DAY ) {
+		return dogsitter_error( 'too_many_inquiries', 'Zu viele Anfragen in kurzer Zeit. Bitte versuchen Sie es morgen erneut.', 429 );
 	}
 
 	// 6. spremi: private, status neu, cijena u trenutku upita

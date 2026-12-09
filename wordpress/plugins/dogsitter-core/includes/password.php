@@ -22,13 +22,14 @@ add_action( 'rest_api_init', function () {
 			if ( ! $user || ! in_array( 'customer', (array) $user->roles, true ) ) {
 				return $ok;
 			}
-			if ( time() - (int) get_user_meta( $user->ID, 'ds_reset_sent', true ) < MINUTE_IN_SECONDS ) {
+			if ( time() - (int) get_user_meta( $user->ID, 'ds_reset_sent', true ) < MINUTE_IN_SECONDS || ! dogsitter_mail_quota_left( $user->ID, 'ds_reset_log' ) ) {
 				return $ok;
 			}
 			$token = bin2hex( random_bytes( 32 ) );
 			update_user_meta( $user->ID, 'ds_reset_hash', hash( 'sha256', $token ) );
 			update_user_meta( $user->ID, 'ds_reset_expires', time() + DOGSITTER_RESET_TTL );
 			update_user_meta( $user->ID, 'ds_reset_sent', time() );
+			dogsitter_mail_quota_record( $user->ID, 'ds_reset_log' );
 			dogsitter_send_reset_mail( $user, $token );
 			return $ok;
 		},

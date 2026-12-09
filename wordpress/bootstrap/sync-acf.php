@@ -28,7 +28,7 @@ foreach ( $tipovi as $tip ) {
 		}
 
 		// Postoji li već u bazi? ACF sprema ključ kao post_name.
-		$postojeci = get_posts(
+		$existing = get_posts(
 			array(
 				'post_type'   => $tip,
 				'name'        => $kljuc,
@@ -37,13 +37,13 @@ foreach ( $tipovi as $tip ) {
 			)
 		);
 
-		if ( $postojeci ) {
+		if ( $existing ) {
 			$modified = isset( $json['modified'] ) ? (int) $json['modified'] : 0;
-			if ( ! $modified || $modified <= (int) get_post_modified_time( 'U', true, $postojeci[0]->ID ) ) {
+			if ( ! $modified || $modified <= (int) get_post_modified_time( 'U', true, $existing[0]->ID ) ) {
 				++$preskoceno;
 				continue; // baza je aktualna
 			}
-			$json['ID'] = $postojeci[0]->ID;
+			$json['ID'] = $existing[0]->ID;
 		}
 
 		// JSON dolazi s našeg servera, pa se sanitizacija preskače (kao u ACF-ovom Syncu).

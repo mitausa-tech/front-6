@@ -26,6 +26,23 @@ add_filter( 'jwt_auth_expire', function ( $expire, $issued_at ) {
 }, 10, 2 );
 
 /**
+ * Svaka promjena lozinke opoziva stare tokene, i kad se lozinka mijenja u samom WordPressu
+ * (profil u wp-adminu, „Passwort vergessen“ na wp-login.php, WP-CLI), a ne samo našim tokom za kupce.
+ */
+function dogsitter_revoke_tokens( $user_id ) {
+	update_user_meta( $user_id, 'ds_tokens_valid_after', time() );
+}
+add_action( 'wp_set_password', function ( $password, $user_id ) {
+	dogsitter_revoke_tokens( $user_id );
+}, 10, 2 );
+add_action( 'profile_update', function ( $user_id, $old_user_data ) {
+	$user = get_userdata( $user_id );
+	if ( $user && $old_user_data && $user->user_pass !== $old_user_data->user_pass ) {
+		dogsitter_revoke_tokens( $user_id );
+	}
+}, 10, 2 );
+
+/**
  * Opoziv starih tokena nakon promjene lozinke: token izdan prije `ds_tokens_valid_after` ne vrijedi.
  * Potpis i istek već provjerava JWT dodatak; ovdje se samo čita `iat` iz već provjerenog tokena.
  */
