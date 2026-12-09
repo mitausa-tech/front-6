@@ -104,3 +104,4 @@ Check 'admin: nema reset e-maila preko API-ja' ($mailsA -eq $mailsB)
 # ciscenje
 Wp user delete (Wp user get $em --field=ID | Select-Object -Last 1) --yes | Out-Null
 "=== RESET: neuspjeha $script:fails ==="
+if ($script:fails -gt 0) { exit 1 }

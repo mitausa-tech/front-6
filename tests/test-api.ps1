@@ -37,6 +37,10 @@ Get-Content "$root\.env" | ForEach-Object { if ($_ -match '^WP_ADMIN_PASSWORD=(.
 $pwA = 'Test-Passwort-A1'; $pwB = 'Test-Passwort-B1'
 $emA = "a$rid@test.invalid"; $emB = "b$rid@test.invalid"
 
+# Stanje prije testa: test ne pretpostavlja praznu bazu, nego usporeduje s onim sto je zatekao.
+$leftBefore = 0; foreach ($pt in 'dog','inquiry','day_off') { $leftBefore += [int](Wp post list --post_type=$pt --post_status=any --format=count | Select-Object -Last 1) }
+$servicesBefore = ((Req GET '/wp/v2/service?per_page=50').Json | Sort-Object { $_.acf.sort_order } | ForEach-Object { "$($_.acf.service_key)=$($_.acf.price_cents)" }) -join ','
+
 "=== 5.3 registracija ==="
 $before = (Wp user list --format=count | Select-Object -Last 1)
 $r = Req POST '/dogsitter/v1/register' $null @{ email = "bot$rid@test.invalid"; password = 'x12345678'; name = 'Bot'; website = 'http://spam' }
@@ -229,8 +233,8 @@ Check 'owner mijenja status upita (REST)' ($r.Code -eq 200) "$($r.Code)"
 $log = docker exec atsiladidogsitter-wordpress-1 cat /tmp/wp-debug.log | Out-String
 Check 'e-mail kupcu pri promjeni statusa u logu' ($log -match [regex]::Escape("An: $emA") + '[^\n]*Betreff: Ihre Anfrage')
 $r = Req GET '/dogsitter/v1/availability?from=2027-03-01&to=2027-03-31'
-Check 'availability: neradni dani' ($r.Code -eq 200 -and ($r.Json.days_off -join ',') -eq '2027-03-20,2027-03-21,2027-03-22') "$($r.Json.days_off -join ',')"
-Check 'availability: potvrdjeni termin' (($r.Json.booked -join ',') -eq '2027-03-01') "$($r.Json.booked -join ',')"
+Check 'availability: neradni dani (barem dani ovog testa)' ($r.Code -eq 200 -and (@('2027-03-20','2027-03-21','2027-03-22') | Where-Object { $r.Json.days_off -notcontains $_ }).Count -eq 0) "$($r.Json.days_off -join ',')"
+Check 'availability: potvrdjeni termin (barem termin ovog testa)' ($r.Json.booked -contains '2027-03-01') "$($r.Json.booked -join ',')"
 Check 'availability: samo ocekivani kljucevi, bez osobnih podataka' ((($r.Json.PSObject.Properties.Name | Sort-Object) -join ',') -eq 'booked,days_off,from,to' -and -not ($r.Raw -match 'test\.invalid|Rex|Kunde|"id"'))
 $r = Req GET '/dogsitter/v1/availability?from=2027-03-01&to=2029-01-01'; Check 'availability: prevelik raspon = 400' ($r.Code -eq 400)
 $r = Req GET '/dogsitter/v1/availability?from=bla&to=x'; Check 'availability: nevaljan = 400' ($r.Code -eq 400)
@@ -348,14 +352,131 @@ $set( 'timezone_string', $tz ); $set( 'gmt_offset', $off );
 $tz = "$(PhpRun $php)"
 Check 'vremenska zona: zadano Europe/Vienna, a ručni odabir (UTC) se poštuje' ($tz -match 'zadano=Europe/Vienna odabrano=UTC') $tz
 
+"=== ogranicenja, opoziv tokena, brisanje korisnika, XML-RPC ==="
+# Svaka provjera koristi vlastitog probnog korisnika, pa ne ovisi o stanju iznad. Svi su @test.invalid i brišu se na kraju.
+$tmpMails = @()
+function NewUser($tag, $verify = $true) {
+  $em = "$tag$rid@test.invalid"; $pw = "Test-Passwort-$($tag.ToUpper())1"
+  Req POST '/dogsitter/v1/register' $null @{ email = $em; password = $pw; name = "Test $tag" } | Out-Null
+  $script:tmpMails += $em
+  if ($verify) { PhpRun ('update_user_meta( get_user_by( "email", "' + $em + '" )->ID, "ds_email_verified", "1" ); echo "ok";') | Out-Null }
+  [pscustomobject]@{ Email = $em; Pw = $pw; Token = (Login $em $pw).Json.token }
+}
+function UserPhp($em, $code) { "$(PhpRun ('$uid = get_user_by( "email", "' + $em + '" )->ID; ' + $code))" }
+
+# Ime pri registraciji: bez poveznica i oznaka
+foreach ($bad in 'Evil http://x.example', 'www.spam.at', 'spam.example', 'Anna@example.at', 'x{y}') {
+  $r = Req POST '/dogsitter/v1/register' $null @{ email = "bad$rid@test.invalid"; password = 'Test-Passwort-X1'; name = $bad }
+  Check "ime '$bad' -> 400 invalid_name" ($r.Code -eq 400 -and $r.Json.code -eq 'invalid_name') "$($r.Code) $($r.Json.code)"
+}
+$r = Req POST '/dogsitter/v1/register' $null @{ email = "n1$rid@test.invalid"; password = 'Test-Passwort-X1'; name = "Mag. Anna-Lena O'Brien (Müller)" }
+$tmpMails += "n1$rid@test.invalid"
+Check 'ime s točkom, crticom, apostrofom, umlautom i zagradama je dopušteno' ($r.Code -eq 200 -and "$(Wp user get "n1$rid@test.invalid" --field=ID | Select-Object -Last 1)" -match '^\d+$')
+Check 'odbijena registracija ne stvara korisnika' ("$(Wp user list --search="bad$rid@test.invalid" --format=count | Select-Object -Last 1)".Trim() -eq '0')
+
+# Ponovno slanje potvrde i nova lozinka: najviše 5 e-mailova dnevno po računu
+$q = NewUser 'q' $false
+$resend = { Req POST '/dogsitter/v1/resend-verification' $q.Token }
+UserPhp $q.Email 'update_user_meta( $uid, "ds_verify_sent", time() - 120 ); update_user_meta( $uid, "ds_verify_log", array_fill( 0, 5, time() - 60 ) ); echo "ok";' | Out-Null
+$r = & $resend
+Check 'potvrda: 6. e-mail u 24 sata -> 429 too_many_mails' ($r.Code -eq 429 -and $r.Json.code -eq 'too_many_mails') "$($r.Code) $($r.Json.code)"
+UserPhp $q.Email 'update_user_meta( $uid, "ds_verify_log", array_fill( 0, 5, time() - 2 * DAY_IN_SECONDS ) ); echo "ok";' | Out-Null
+$r = & $resend
+Check 'potvrda: zapisi stariji od 24 h ne računaju se' ($r.Code -eq 200 -and $r.Json.success) "$($r.Code)"
+$resetMails = { [regex]::Matches((MailLog), 'An: ' + [regex]::Escape($q.Email) + ' \| Betreff: Neues Passwort festlegen').Count }
+UserPhp $q.Email 'update_user_meta( $uid, "ds_reset_sent", time() - 120 ); update_user_meta( $uid, "ds_reset_log", array_fill( 0, 5, time() - 60 ) ); echo "ok";' | Out-Null
+$n = & $resetMails
+$r = Req POST '/dogsitter/v1/forgot-password' $null @{ email = $q.Email }
+Check 'nova lozinka: 6. e-mail u 24 sata se ne šalje, odgovor je isti' ($r.Code -eq 200 -and $r.Json.success -and (& $resetMails) -eq $n) "$n -> $(& $resetMails)"
+UserPhp $q.Email 'update_user_meta( $uid, "ds_reset_log", array_fill( 0, 5, time() - 2 * DAY_IN_SECONDS ) ); echo "ok";' | Out-Null
+Req POST '/dogsitter/v1/forgot-password' $null @{ email = $q.Email } | Out-Null
+Check 'nova lozinka: stari zapisi ne računaju se, e-mail se šalje' ((& $resetMails) -eq $n + 1) "$n -> $(& $resetMails)"
+
+# Otkazivanje termina koji je već počeo; ograničenje broja upita u 24 sata
+$d = NewUser 'd'
+$dogDid = (Req POST '/dogsitter/v1/my/dogs' $d.Token @{ name = 'Past'; sex = 'male' }).Json.id
+$phpPast = @'
+$dog = DOGID; $svc = SVCID;
+$mk = function ( $status, $start ) use ( $uid, $dog, $svc ) {
+	$id = wp_insert_post( array( 'post_type' => 'inquiry', 'post_status' => 'private', 'post_author' => $uid, 'post_title' => 'Vergangen' ) );
+	update_field( 'field_dog', $dog, $id ); update_field( 'field_service', $svc, $id );
+	update_field( 'field_start_at', $start, $id ); update_field( 'field_end_at', $start, $id );
+	wp_set_object_terms( $id, $status, 'inquiry_status' );
+	return $id;
+};
+echo $mk( 'bestaetigt', '2020-01-01 10:00:00' ) . ',' . $mk( 'neu', '2020-01-01 10:00:00' ) . ',' . $mk( 'bestaetigt', '2099-01-01 10:00:00' );
+'@
+$ids = (UserPhp $d.Email ($phpPast -replace 'DOGID', $dogDid -replace 'SVCID', $sid['MEET_AND_GREET'])).Trim().Split(',') | Select-Object -Last 3
+$pastConfirmed, $pastOpen, $futureConfirmed = $ids
+$r = Req POST "/dogsitter/v1/my/inquiries/$pastConfirmed/cancel" $d.Token
+Check 'potvrdjeni termin koji je vec poceo: otkazivanje -> 409 appointment_past' ($r.Code -eq 409 -and $r.Json.code -eq 'appointment_past') "$($r.Code) $($r.Json.code)"
+$r = Req POST "/dogsitter/v1/my/inquiries/$pastOpen/cancel" $d.Token
+Check 'otvoreni upit s datumom u proslosti moze se otkazati' ($r.Code -eq 200 -and $r.Json.status -eq 'storniert') "$($r.Code) $($r.Json.status)"
+$r = Req POST "/dogsitter/v1/my/inquiries/$futureConfirmed/cancel" $d.Token
+Check 'potvrdjeni termin u buducnosti moze se otkazati' ($r.Code -eq 200 -and $r.Json.status -eq 'storniert') "$($r.Code) $($r.Json.status)"
+$phpBulk = @'
+for ( $i = 0; $i < 20; $i++ ) {
+	$id = wp_insert_post( array( 'post_type' => 'inquiry', 'post_status' => 'private', 'post_author' => $uid, 'post_title' => 'Bulk' ) );
+	wp_set_object_terms( $id, 'erledigt', 'inquiry_status' );
+}
+echo 'ok';
+'@
+UserPhp $d.Email $phpBulk | Out-Null
+$r = Req POST '/dogsitter/v1/my/inquiries' $d.Token @{ dog_id = $dogDid; service_id = $sid['MEET_AND_GREET']; start_at = '2027-06-01 10:00' }
+Check 'nakon 20 upita u 24 sata: novi -> 429 too_many_inquiries' ($r.Code -eq 429 -and $r.Json.code -eq 'too_many_inquiries') "$($r.Code) $($r.Json.code)"
+$phpOld = @'
+global $wpdb;
+$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->posts} SET post_date_gmt = DATE_SUB( NOW(), INTERVAL 3 DAY ) WHERE post_type = 'inquiry' AND post_author = %d", $uid ) );
+echo 'ok';
+'@
+UserPhp $d.Email $phpOld | Out-Null
+$r = Req POST '/dogsitter/v1/my/inquiries' $d.Token @{ dog_id = $dogDid; service_id = $sid['MEET_AND_GREET']; start_at = '2027-06-01 10:00' }
+Check 'upiti stariji od 24 h ne ulaze u ogranicenje' ($r.Code -eq 201) "$($r.Code) $($r.Json.code)"
+
+# Promjena lozinke u samom WordPressu opoziva stare prijave (JWT)
+$e = NewUser 'e'
+Check 'token radi prije promjene lozinke' ((Req GET '/dogsitter/v1/me' $e.Token).Code -eq 200)
+Start-Sleep -Milliseconds 1300   # `iat` je u sekundama: promjena mora biti barem sekundu nakon izdavanja tokena
+Wp user update $e.Email --user_pass='Nova-Lozinka-E2x' | Out-Null
+Check 'wp-admin/WP-CLI: promjena lozinke opoziva stari token' ((Req GET '/dogsitter/v1/me' $e.Token).Code -eq 401)
+$l = Login $e.Email 'Nova-Lozinka-E2x'
+Check 'prijava s novom lozinkom radi, novi token vrijedi' ($l.Code -eq 200 -and (Req GET '/dogsitter/v1/me' $l.Json.token).Code -eq 200)
+Start-Sleep -Milliseconds 1300
+UserPhp $e.Email 'wp_set_password( "Treca-Lozinka-E3x", $uid ); echo "ok";' | Out-Null
+Check 'wp_set_password() takodjer opoziva token' ((Req GET '/dogsitter/v1/me' $l.Json.token).Code -eq 401)
+
+# Brisanje korisnika: „sadržaj dodijeli drugome“ se poštuje
+$f = NewUser 'f'
+$dogF = (Req POST '/dogsitter/v1/my/dogs' $f.Token @{ name = 'Reassign'; sex = 'male' }).Json.id
+$inqF = (Req POST '/dogsitter/v1/my/inquiries' $f.Token @{ dog_id = $dogF; service_id = $sid['MEET_AND_GREET']; start_at = '2027-07-01 10:00' }).Json.id
+$phpDel = @'
+require_once ABSPATH . 'wp-admin/includes/user.php';
+$owner = get_user_by( 'login', 'owner' )->ID;
+wp_delete_user( $uid, $owner );
+$d = get_post( DOGF ); $q = get_post( INQF );
+echo 'user_gone=' . ( get_userdata( $uid ) ? 'no' : 'yes' ) . ' dog_author_is_owner=' . ( $d && (int) $d->post_author === $owner ? 'yes' : 'no' ) . ' inquiry_author_is_owner=' . ( $q && (int) $q->post_author === $owner ? 'yes' : 'no' );
+if ( $d ) { wp_delete_post( $d->ID, true ); } if ( $q ) { wp_delete_post( $q->ID, true ); }
+'@
+$res = UserPhp $f.Email ($phpDel -replace 'DOGF', $dogF -replace 'INQF', $inqF)
+Check 'brisanje s dodjelom sadrzaja: pas i upit ostaju (autor je vlasnica)' ($res -match 'user_gone=yes dog_author_is_owner=yes inquiry_author_is_owner=yes') $res
+$tmpMails = $tmpMails | Where-Object { $_ -ne $f.Email }
+
+# XML-RPC ne odgovara
+$x = & curl.exe -s -o NUL -w '%{http_code}' -X POST -d '<?xml version="1.0"?><methodCall><methodName>system.listMethods</methodName></methodCall>' "$($base -replace '/wp-json$','')/xmlrpc.php"
+$xg = & curl.exe -s -o NUL -w '%{http_code}' "$($base -replace '/wp-json$','')/xmlrpc.php"
+Check 'xmlrpc.php: POST i GET -> 403' ($x -eq '403' -and $xg -eq '403') "POST $x GET $xg"
+$hdr = & curl.exe -s -I "$($base -replace '/wp-json$','')/" | Out-String
+Check 'nema zaglavlja X-Pingback' (-not ($hdr -match 'X-Pingback'))
+foreach ($m in $tmpMails) { $uid = (Wp user get $m --field=ID | Select-Object -Last 1); if ("$uid" -match '^\d+$') { Wp user delete $uid --yes | Out-Null } }
+
 "=== ciscenje ==="
 foreach ($e in $emA, $emB) { $uid = (Wp user get $e --field=ID | Select-Object -Last 1); foreach ($pt in 'dog','inquiry') { $ids = Wp post list --post_type=$pt --post_status=any --author=$uid --format=ids | Select-Object -Last 1; if ($ids -match '\d') { Wp post delete ($ids -split ' ') --force | Out-Null } } }
 Wp user delete (Wp user get $emA --field=ID | Select-Object -Last 1) (Wp user get $emB --field=ID | Select-Object -Last 1) (Wp user get $emC --field=ID | Select-Object -Last 1) --yes | Out-Null
 Wp post delete $dayOffId --force | Out-Null
 $left = 0; foreach ($pt in 'dog','inquiry','day_off') { $left += [int](Wp post list --post_type=$pt --post_status=any --format=count | Select-Object -Last 1) }
-Check 'nema preostalih probnih zapisa (dog/inquiry/day_off)' ("$left".Trim() -eq '0') "left=$left"
-$s = (Req GET '/wp/v2/service?per_page=20').Json
-Check 'usluge: 6 komada, cijene netaknute' ($s.Count -eq 6 -and (($s | Sort-Object { $_.acf.sort_order } | ForEach-Object { $_.acf.price_cents }) -join ',') -eq '0,1800,3500,4500,2000,3000')
+Check 'nema preostalih probnih zapisa (dog/inquiry/day_off): isti broj kao prije testa' ($left -eq $leftBefore) "prije=$leftBefore poslije=$left"
+$servicesAfter = ((Req GET '/wp/v2/service?per_page=50').Json | Sort-Object { $_.acf.sort_order } | ForEach-Object { "$($_.acf.service_key)=$($_.acf.price_cents)" }) -join ','
+Check 'usluge i cijene netaknute' ($servicesAfter -eq $servicesBefore -and $servicesAfter) $servicesAfter
 foreach ($p in 'dog', 'inquiry', 'day_off') { $u = Req GET "/wp/v2/$p"; Check "anonimno /wp/v2/$p opet []" ($u.Raw.Trim() -eq '[]') }
 "=== jednake greske prijave ==="
 $l1 = Login "nepostoji$rid@test.invalid" 'x'
@@ -374,6 +495,7 @@ $l1 = & $loc "nepostoji$rid@test.invalid"; $l2 = & $loc 'owner'
 Check 'wp-login.php lostpassword: isto preusmjeravanje za nepoznat racun i vlasnicu' ($l1 -eq $l2 -and $l1) "$l1 | $l2"
 
 "=== UKUPNO NEUSPJEHA: $script:fails ==="
+if ($script:fails -gt 0) { exit 1 }
 
 
 

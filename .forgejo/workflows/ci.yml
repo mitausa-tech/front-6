@@ -1,0 +1,29 @@
+# Provjere koje ne trebaju WordPress ni preglednik: lint, build, jedinični testovi, test kontakt servera i sintaksa PHP-a.
+# API i browser testovi traze lokalni Docker stack (vidi tests/README.md) i ne vrte se ovdje.
+name: ci
+on: [push, pull_request]
+
+jobs:
+  frontend:
+    runs-on: docker
+    container:
+      image: node:22
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test:unit
+      - run: npm run test:contact
+
+  php:
+    runs-on: docker
+    container:
+      image: php:8.3-cli
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provjera sintakse PHP datoteka
+        run: |
+          status=0
+          for f in $(find wordpress -name '*.php'); do php -l "$f" > /dev/null || status=1; done
+          exit $status
