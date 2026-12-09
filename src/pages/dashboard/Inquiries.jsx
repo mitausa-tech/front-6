@@ -49,11 +49,12 @@ export default function Inquiries() {
   }, [version]);
 
   const change = async (q, slug) => {
+    if (slug === 'storniert' && !window.confirm(de.dash.cancelConfirm)) return;
     setActionError('');
     try {
       await setInquiryStatus(q.id, data.terms[slug]);
     } catch (err) {
-      setActionError(err.message);
+      setActionError(err.code === 'meet_and_greet_required' ? de.dash.confirmBlocked : err.message);
     }
     setVersion((v) => v + 1);
   };
@@ -77,6 +78,8 @@ export default function Inquiries() {
       {rows.map((q) => {
         const dog = data.dogs[q.dogId];
         const customer = data.customers[q.customerId];
+        // Usluga traži upoznavanje, a pas ga nema (više): neu se ne može potvrditi, potvrđeni se označava upozorenjem.
+        const notApproved = Boolean(data.services[q.serviceId]?.requiresMeetAndGreet && dog && !(dog.meetAndGreetDone && dog.compatibleWithMeda === 'yes'));
         return (
           <div className="card mb-2" key={q.id}>
             <div className="card-body">
@@ -86,6 +89,7 @@ export default function Inquiries() {
               </div>
               <p className="mb-1 small">
                 {de.dash.customer}: {customer ? `${customer.name} (${customer.email})` : '–'}
+                {customer?.phone ? <>{' · '}{de.dash.phone}: <a href={`tel:${customer.phone.replace(/\(0\)/g, '').replace(/[^+\d]/g, '')}`}>{customer.phone}</a></> : null}
               </p>
               <p className="mb-1 small">
                 {formatDateTime(q.startAt)}
@@ -97,17 +101,23 @@ export default function Inquiries() {
                   {de.dash.compat} {de.dash.compatOptions[dog.compatibleWithMeda]}
                 </p>
               )}
+              {q.status === 'storniert' && q.cancellationFeeCents > 0 && <p className="mb-1 small fw-semibold">{de.dash.cancelFee(formatPrice(q.cancellationFeeCents))}</p>}
+              {q.status === 'bestaetigt' && notApproved && <div className="alert alert-warning py-1 small" role="status">{de.dash.confirmedWithoutApproval}</div>}
+              {q.status === 'neu' && notApproved && <p className="mb-1 small text-danger">{de.dash.confirmBlockedHint}</p>}
               {q.message && <p className="mb-2 small">{q.message}</p>}
               <OwnerNote inquiry={q} />
               <div className="d-flex gap-2">
                 {q.status === 'neu' && (
                   <>
-                    <button type="button" className="btn btn-sm btn-success" onClick={() => change(q, 'bestaetigt')}>{de.dash.confirm}</button>
+                    <button type="button" className="btn btn-sm btn-success" disabled={notApproved} onClick={() => change(q, 'bestaetigt')}>{de.dash.confirm}</button>
                     <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => change(q, 'abgelehnt')}>{de.dash.reject}</button>
                   </>
                 )}
                 {q.status === 'bestaetigt' && (
-                  <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => change(q, 'erledigt')}>{de.dash.done}</button>
+                  <>
+                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => change(q, 'erledigt')}>{de.dash.done}</button>
+                    <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => change(q, 'storniert')}>{de.dash.cancel}</button>
+                  </>
                 )}
               </div>
             </div>

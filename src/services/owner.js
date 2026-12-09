@@ -33,7 +33,7 @@ export async function fetchStatusTerms() {
 /** Svi kupci: id -> { name, email }. `context=edit` je potreban da se vide i korisnici bez objava. */
 export async function fetchCustomers() {
   const users = await list('users?context=edit&roles=customer');
-  return Object.fromEntries(users.map((u) => [u.id, { id: u.id, name: htmlToText(u.name), email: u.email }]));
+  return Object.fromEntries(users.map((u) => [u.id, { id: u.id, name: htmlToText(u.name), email: u.email, phone: u.phone || '' }]));
 }
 
 export async function fetchAllInquiries(statusIds) {
@@ -50,9 +50,13 @@ export async function fetchAllInquiries(statusIds) {
     message: q.acf.message,
     priceCentsSnapshot: q.acf.priceCentsSnapshot,
     ownerNote: q.acf.ownerNote || '',
+    cancellationFeeCents: q.acf.cancellationFeeCents || 0,
     status: slugById[(q.inquiryStatus || [])[0]] || '',
   }));
 }
+
+/** Telefon kupca mijenja samo vlasnica (kupac ga unosi pri registraciji). */
+export const updateCustomerPhone = (id, phone) => wpRequest(`${WP_V2_URL}/users/${id}`, { method: 'POST', body: { phone } });
 
 export const setInquiryStatus = (id, termId) =>
   wpRequest(`${WP_V2_URL}/inquiry/${id}`, { method: 'POST', body: { inquiryStatus: [termId] } });

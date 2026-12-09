@@ -127,6 +127,7 @@ export default function NewInquiry() {
                 <small className="text-muted">{de.newInquiry.estimateNote}</small>
               </p>
             )}
+            <p className="small text-muted">{de.newInquiry.cancelPolicy}</p>
             <div className="mb-3">
               <label className="form-label" htmlFor="q-msg">{de.newInquiry.message}</label>
               <textarea id="q-msg" className="form-control" rows={3} maxLength={2000} value={form.message} onChange={set('message')} />

@@ -19,11 +19,12 @@ export default function Inquiries() {
     return { inquiries, dogs: Object.fromEntries(dogs.map((d) => [d.id, d.name])), services: Object.fromEntries(services.map((s) => [s.id, s.title])) };
   }, [version]);
 
-  const cancel = async (id) => {
-    if (!window.confirm(de.inquiries.cancelConfirm)) return;
+  const cancel = async (q) => {
+    const fee = q.cancelFeeNowCents || 0;
+    if (!window.confirm(fee > 0 ? de.inquiries.cancelConfirmFee(formatPrice(fee)) : de.inquiries.cancelConfirm)) return;
     setActionError('');
     try {
-      await cancelInquiry(id);
+      await cancelInquiry(q.id, fee);
       setVersion((v) => v + 1);
     } catch (err) {
       setActionError(err.message);
@@ -72,8 +73,14 @@ export default function Inquiries() {
               {q.priceCentsSnapshot > 0 ? ` · ${formatPrice(q.priceCentsSnapshot)}` : ''}
             </p>
             {q.message && <p className="mb-2 small text-muted">{q.message}</p>}
+            {q.status === 'storniert' && q.cancellationFeeCents > 0 && <p className="mb-1 small fw-semibold">{de.inquiries.feeCharged(formatPrice(q.cancellationFeeCents))}</p>}
+            {q.status === 'bestaetigt' && ((parseWpDate(q.startAt) ?? 0) > now ? (
+              <p className="mb-2 small text-muted">{q.cancelFeeNowCents > 0 ? de.inquiries.lateCancelNote(formatPrice(q.cancelFeeNowCents)) : de.inquiries.freeCancelNote}</p>
+            ) : (
+              <p className="mb-2 small text-muted">{de.inquiries.startedNote}</p>
+            ))}
             {(q.status === 'neu' || (q.status === 'bestaetigt' && (parseWpDate(q.startAt) ?? 0) > now)) && (
-              <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => cancel(q.id)}>
+              <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => cancel(q)}>
                 {de.inquiries.cancel}
               </button>
             )}

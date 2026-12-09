@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAsync } from '../../hooks/useAsync';
 import { de } from '../../i18n/de-AT';
-import { fetchAllDogs, fetchCustomers, updateDogOwnerFields } from '../../services/owner';
+import { fetchAllDogs, fetchCustomers, updateCustomerPhone, updateDogOwnerFields } from '../../services/owner';
 import { dogAgeLabel } from '../../utils/dog';
 import { formatDate } from '../../utils/format';
 
@@ -85,6 +85,39 @@ function DogRow({ dog }) {
   );
 }
 
+/** Telefon kupca: kupac ga upiše pri registraciji, poslije ga mijenja samo vlasnica. */
+function PhoneEdit({ customer }) {
+  const [saved, setSaved] = useState(customer.phone);
+  const [value, setValue] = useState(customer.phone);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      const updated = (await updateCustomerPhone(customer.id, value.trim())).phone || '';
+      setSaved(updated);
+      setValue(updated);
+      setMsg(de.dash.saved);
+    } catch (err) {
+      setMsg(err.code === 'invalid_phone' ? de.dash.phoneInvalid : err.message);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="row g-2 align-items-end mb-2">
+      <div className="col-auto">
+        <label className="form-label small mb-0" htmlFor={`p-${customer.id}`}>{de.dash.phone}</label>
+        <input id={`p-${customer.id}`} type="tel" className="form-control form-control-sm" maxLength={30} value={value} onChange={(e) => setValue(e.target.value)} />
+      </div>
+      <div className="col-auto">
+        <button type="button" className="btn btn-sm btn-outline-primary" disabled={busy || value.trim() === saved} onClick={save}>{de.dash.save}</button>
+      </div>
+      {msg && <div className="col-auto small">{msg}</div>}
+    </div>
+  );
+}
+
 export default function Customers() {
   const { data, error, loading } = useAsync(async () => {
     const [customers, dogs] = await Promise.all([fetchCustomers(), fetchAllDogs()]);
@@ -100,6 +133,7 @@ export default function Customers() {
         return (
           <section key={c.id} className="mb-4">
             <h2 className="h5">{c.name} <small className="text-muted">{c.email}</small></h2>
+            <PhoneEdit customer={c} />
             {dogs.length === 0 ? <p className="small text-muted">{de.dash.noDogs}</p> : dogs.map((d) => <DogRow key={d.id} dog={d} />)}
           </section>
         );
