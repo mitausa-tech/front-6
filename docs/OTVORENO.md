@@ -1,36 +1,27 @@
-# Što je otvoreno (stanje 9.12.2026.)
+# Što je otvoreno (stanje 10.12.2026.)
 
-Popis nakon pregleda projekta i popravaka od 8. i 9.12.2026. Oznaka **(K)**: utvrđeno čitanjem koda.
+Odluke vlasnika projekta i vlasnice od 10.12.2026. unesene su u [PLAN.md](PLAN.md) (poglavlje 5), [OBJAVA.md](OBJAVA.md) i [KORACI.md](KORACI.md).
+Provedeno 10.12.2026.: rok otkazivanja od 24 sata s naknadom od 50 %, zabrana potvrde upita za psa bez upoznavanja, telefon kupca (obavezan pri registraciji, mijenja ga samo vlasnica),
+„Stornieren“ za vlasnicu u dashboardu, uklonjen CI. Pojedinosti i testovi: vidi povijest u gitu.
 
-Sve što se moglo riješiti bez odluke vlasnice ili stručnjaka riješeno je 9.12.2026.: greške iz pregleda (poništavanje prijava pri promjeni lozinke, brisanje korisnika s „dodijeli sadržaj“,
-otkazivanje prošlog termina, datumi slobodnih dana iz wp-admina, povratak na traženu stranicu, fokus tipkovnice, provjera imena i ograničenja slanja, unos cijene, popisi dulji od 100 zapisa,
-pravne stranice, XML-RPC), zatim ono što je plan tražio, a nedostajalo je (zauzeti dani i procjena cijene u obrascu za upit, priča na početnoj, opisi usluga, popisi nadolazećih termina,
-status upoznavanja i dob psa, podaci o psu i napomena uz upit u dashboardu), testovi (kod izlaza, bez pretpostavke o praznoj bazi, čekanje na uvjet, Forgejo CI) i pravila projekta.
-Pojedinosti su u [PLAN.md](PLAN.md), poglavlje 5.
+## 1. Treba obaviti ili provjeriti (nitko to ne radi sam)
 
-## 1. Pitanja koja su otvorili popravci (odlučuje vlasnica)
+- **Objava (go-live):** provodi vlasnik projekta ručno prema [OBJAVA.md](OBJAVA.md), dio A. Hosting i domena još nisu odabrani.
+- **E-mail preko sendmaila:** prije objave provjeriti da potvrda adrese stiže na vanjske adrese (Gmail i sl.) i ne završava u spamu; domena treba SPF (po mogućnosti DKIM). Bez potvrde adrese kupac ne može slati upite.
+  Ako poruke ne stižu, jedini je izlaz SMTP dodatak ili usluga za slanje.
+- **Fotografije Mede:** objava je dopuštena. Slike su placeholderi u `src/assets/images/placeholders/`; zamijeniti datoteke (isti naziv ili jedan uvoz u `slots.js`). Fotografije tuđih pasa se ne predviđaju.
+- **Tekstovi:** opisi usluga su nacrti iz `seed.php` (vlasnica ih može ostaviti za prikaz ili prepisati u wp-adminu); priču na početnoj piše vlasnica u wp-adminu (stranica Startseite), dok je prazna ne prikazuje se ništa.
 
-- Kad pas izgubi upoznavanje, njegovi postojeći upiti ostaju: otvoreni se i dalje mogu potvrditi, potvrđeni ostaju potvrđeni. (K)
-- Vlasnica ne dobiva obavijest da je upoznavanje poništeno; vidi se samo u dashboardu. (K)
-- Poništava i svakodnevna izmjena (npr. produljeno cijepljenje). Ako neka polja to ne trebaju, treba ih navesti.
-- Na starije otvorenoj stranici „Kunden“ vlasnica koja sama označi kvačicu može odobriti podatke koje još nije vidjela. (K)
-- `storniert` je konačan i za vlasnicu, i kad je u wp-adminu otkazan greškom.
-- Potvrđeni termin koji je već počeo kupac ne može otkazati (`appointment_past`). Treba li iznimka? ★
-- Ograničenja dodana 9.12.2026. (★, izmislio ih je model): ime do 80 znakova bez poveznica, najviše 5 e-mailova dnevno po računu i vrsti (potvrda, nova lozinka), najviše 20 upita u 24 sata.
+## 2. Stručnjaci (odvjetnik, porezni savjetnik)
 
-## 2. Treba pregled vlasnice
+Impressum, Datenschutz (sad uključuje i telefonski broj kupca), AGB (mora sadržavati rok otkazivanja i Stornogebühr: besplatno do 24 sata, kasnije 50 %), privola uz obrasce,
+rokovi čuvanja, brisanje računa, djelatnost bez obrta, osiguranje ([OBJAVA.md](OBJAVA.md), dio B).
 
-- **Opisi usluga** (`/leistungen`) su nacrti iz `seed.php` i upisuju se samo dok je sadržaj usluge prazan. Vlasnica ih treba pročitati i prepisati svojim riječima u wp-adminu (Leistungen → sadržaj).
-- **Priča na početnoj** (`startseite`): tekst piše vlasnica u wp-adminu (stranica Startseite); dok je prazan, ispod Medinih podataka ne prikazuje se ništa.
-- Dob Mede računa se iz godine rođenja na stranici `startseite` (2019, potvrđeno 2.12.2026.).
+## 3. Poznata ograničenja (prihvaćena, bez daljnje odluke)
 
-## 3. Planirano, a još nedostaje
-
-- **Fotografije pasa:** prije toga odlučiti o privatnosti medija u WordPressu (zadano su slike u `uploads` javno dostupne, a psi su privatni podaci).
-
-## 4. Čeka odluke
-
-- **Hosting:** domena, slanje e-maila (SMTP; bez toga nitko ne može potvrditi račun), produkcijske postavke WordPressa, lokalni „mail catcher“.
-- **Odvjetnik i porezni savjetnik:** Impressum, Datenschutz, AGB, privola uz obrasce, rokovi čuvanja, brisanje računa, djelatnost bez obrta ([OBJAVA.md](OBJAVA.md), dio B).
-- **Vlasnica:** ograničenja označena ★ u PLAN.md; rok za otkazivanje.
-- **Nije u planu, ali vrijedi pitati:** zabraniti dvostruke rezervacije (sada samo upozorenje)? Treba li adresa i telefon kupca? Obavijest kupcu kad je pas odobren? Brisanje psa i izmjena profila?
+- Naknada za kasno otkazivanje računa se kao 50 % procjene cijene (sati, dani, noći; bez puta) i samo je zapis: naplaćuje se osobno. Vlasnica je može izmijeniti na upitu (wp-admin, polje „Stornogebühr“).
+- Već potvrđeni termin kupca čiji je pas kasnije izgubio upoznavanje ne otkazuje se sam; označen je upozorenjem u dashboardu. Zabrana potvrde provodi se na REST-u (dashboard), ne i pri ručnoj promjeni statusa u wp-adminu.
+- Kupci registrirani prije 10.12.2026. nemaju telefon; vlasnica ga može upisati na stranici „Kunden & Hunde“.
+- Nakon poništenog upoznavanja vlasnica ne dobiva e-mail (samo dashboard); kupca o odobrenju psa vlasnica obavještava sama (poziv).
+- `storniert` je konačan i za vlasnicu. Dvostruka rezervacija je samo upozorenje. Kupac ne mijenja profil (samo svoje pse) i ne briše psa.
+- Napomena uz „Stornieren“ za kupca: potvrda i iznos naknade pokazuju se prema vremenu učitavanja stranice; ako granica od 24 sata prođe dok je stranica otvorena, poslužitelj traži novu potvrdu (`cancel_fee_changed`).

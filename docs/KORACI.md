@@ -212,7 +212,7 @@
 - **Cilj:** `POST /register`, `POST /verify-email`, `POST /resend-verification`, `GET /me` (PLAN 2.3). Token vrijedi 48 sati, sprema se samo njegov hash. Honeypot polje.
 - **Provjera:** registracija vraća uspjeh; u bazi nema tokena u čistom obliku; `GET /me` s tokenom vraća `email_verified`.
 - **Tko:** Sonnet.
-- **Otvoreno:** kako lokalno primiti e-mail s linkom za potvrdu? Plan nema lokalni „mail catcher“ (vidi [otvorene odluke](#otvorene-odluke)). Do odluke se u razvoju link za potvrdu upisuje u `wp-content/debug.log` (`WP_DEBUG_LOG`), jer se u bazi čuva samo hash tokena.
+- **Odlučeno (10.12.2026.):** lokalni „mail catcher“ nije potreban; u razvoju se link za potvrdu upisuje u `wp-content/debug.log` (`WP_DEBUG_LOG`), jer se u bazi čuva samo hash tokena.
 
 ### Korak 5.4: psi, upiti i dostupnost
 
@@ -235,8 +235,8 @@
 
 ### Korak 5.5: e-mailovi
 
-- **Cilj:** e-mail vlasniku pri novom upitu, e-mail kupcu pri promjeni statusa (de-AT); SMTP dodatak (npr. WP Mail SMTP).
-- **Provjera:** vidi otvorenu odluku o lokalnom primanju e-maila.
+- **Cilj:** e-mail vlasniku pri novom upitu, e-mail kupcu pri promjeni statusa (de-AT); šalje se preko `wp_mail()` (sendmail poslužitelja, bez SMTP dodatka, odlučeno 10.12.2026.).
+- **Provjera:** e-mail se lokalno čita iz loga (odlučeno 10.12.2026., vidi tablicu odluka).
 - **Tko:** Sonnet.
 
 > **Kontrolna točka 5 (Opus):** sigurnosni pregled svih endpointa i pravila prije nego što React krene koristiti API.
@@ -253,7 +253,7 @@
 - **Provjera:** `npm install`, zatim `npm run web` (ne `npm start`: ta skripta pokreće i `server.js`, kojeg još nema, pa `concurrently -k` ugasi i React). Aplikacija se otvara na `http://localhost:3000`. Do faze 8 uvijek `npm run web`.
 - **Tko:** Haiku čita front-6 `package.json`; Sonnet piše.
 - **Ako `npm install` zbog peer-ovisnosti ne uspije:** pokušati `npm install --legacy-peer-deps` i zabilježiti to u README-u. Ne pretpostavljati unaprijed da će se pojaviti problem. Ne koristiti `npx create-react-app` (zastario).
-- **Odluka:** Vite/TypeScript kasnije? Proveden prelazak na Vite (2.12.2026.); varijable okruženja čitati samo u `src/services/wordpress.js`.
+- **Odluka:** Proveden prelazak na Vite (2.12.2026.); TypeScript se ne koristi (10.12.2026.); varijable okruženja čitati samo u `src/services/wordpress.js`.
 
 ### Korak 6.2: temeljne datoteke (ovim redom)
 
@@ -345,11 +345,13 @@ Redoslijed: javne, zatim račun, zatim nadzorna ploča.
 | Odluka | Blokira korak |
 | ------ | ------------- |
 | ✅ Godina rođenja Mede: 2019. (potvrđeno 2.12.2026.) | 4.4, 7.1 |
-| Lokalno primanje e-maila (mail catcher; plan ga ne predviđa) | 5.3, 5.5 |
+| ✅ Lokalno primanje e-maila: mail catcher nije potreban, link za potvrdu čita se iz loga (odlučeno 10.12.2026.) | 5.3, 5.5 |
 | ✅ Poglavlje 5 u PLAN.md napisano prema izgrađenom kodu; vlasnica ga treba pregledati (★ stavke) | 5.4, 7.2 |
 | ✅ Naplata puta dulje od 1 km: € 0,50 po km iznad prvog, obračun za povratni put (PLAN 2.3) | 7.1 |
-| ✅ CRA → Vite (provedeno; TypeScript i dalje otvoren) | 6.1 |
+| ✅ CRA → Vite (provedeno) | 6.1 |
 | ✅ Kalendar: FullCalendar, ostaje v6 (zrelija linija; v7 je novi) (odlučeno 2.12.2026.) | 7.3 |
 | ✅ „Passwort vergessen“: vlastiti endpoint (odlučeno 2.12.2026.) | 7.2 |
-| Hosting za WordPress i Node.js | 9 |
+| Hosting za WordPress i Node.js (objavu provodi vlasnik projekta ručno, odlučeno 10.12.2026.; hosting još nije odabran) | 9 |
+| ✅ E-mail na produkciji: za sada `wp_mail()` / sendmail poslužitelja, bez SMTP dodatka (odlučeno 10.12.2026.) | 5.3, 9 |
+| ✅ TypeScript: ne (odlučeno 10.12.2026.) | 6.1 |
 | ✅ Jednake greške prijave (JWT i `wp-login.php`) | 5.2 |
