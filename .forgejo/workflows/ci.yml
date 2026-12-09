@@ -19,9 +19,10 @@ jobs:
   php:
     runs-on: docker
     container:
-      image: php:8.3-cli
+      image: node:22 # actions/checkout je JavaScript akcija pa kontejneru treba node; PHP se doinstalira
     steps:
       - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y --no-install-recommends php-cli
       - name: Provjera sintakse PHP datoteka
         run: |
           status=0

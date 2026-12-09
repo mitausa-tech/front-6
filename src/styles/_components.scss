@@ -21,6 +21,9 @@ a { text-underline-offset: 0.18em; }
 
 // Tekst iz WordPressa (pravne stranice, opisi): prijelomi redaka ostaju
 .pre-line { white-space: pre-line; }
+.ratio-1-1 { aspect-ratio: 1 / 1; }
+.ratio-4-3 { aspect-ratio: 4 / 3; }
+.ratio-3-2 { aspect-ratio: 3 / 2; }
 .hp-field { position: absolute; left: -9999px; } // honeypot za botove
 .col-price { width: 7.5rem; }
 
