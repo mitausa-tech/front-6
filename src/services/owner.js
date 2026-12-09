@@ -15,7 +15,7 @@ export async function fetchStatusTerms() {
 /** Svi kupci: id -> { name, email }. `context=edit` je potreban da se vide i korisnici bez objava. */
 export async function fetchCustomers() {
   const users = await list('users?context=edit&roles=customer');
-  return Object.fromEntries(users.map((u) => [u.id, { id: u.id, name: u.name, email: u.email }]));
+  return Object.fromEntries(users.map((u) => [u.id, { id: u.id, name: htmlToText(u.name), email: u.email }]));
 }
 
 export async function fetchAllInquiries(statusIds) {
