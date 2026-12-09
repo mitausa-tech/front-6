@@ -92,6 +92,54 @@ add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
 }, 10, 3 );
 
 /**
+ * Otkazan upit („storniert“) je konačan: ne može se potvrditi, ni izravno ni zaobilazno preko drugog statusa.
+ * 1) REST (dashboard): zahtjev se odbija s 409 prije ikakvog spremanja.
+ * 2) Ostali putovi (wp-admin, WP-CLI): promjena se odmah vraća na „storniert“.
+ */
+function dogsitter_status_slugs( $inquiry_id ) {
+	$slugs = wp_get_object_terms( $inquiry_id, 'inquiry_status', array( 'fields' => 'slugs' ) );
+	return is_wp_error( $slugs ) ? array() : $slugs;
+}
+
+/** Je li se status mijenja s otkazanog upita (ili se upravo vraća takva promjena)? */
+function dogsitter_is_status_change_blocked( $old_tt_ids ) {
+	if ( ! empty( $GLOBALS['dogsitter_restoring_status'] ) ) {
+		return true;
+	}
+	$cancelled = get_term_by( 'slug', 'storniert', 'inquiry_status' );
+	return $cancelled && in_array( (int) $cancelled->term_taxonomy_id, array_map( 'intval', (array) $old_tt_ids ), true );
+}
+
+add_filter( 'rest_pre_insert_inquiry', function ( $prepared, $request ) {
+	$id    = (int) ( $prepared->ID ?? 0 );
+	$terms = $request->get_param( 'inquiry_status' );
+	if ( ! $id || null === $terms || ! in_array( 'storniert', dogsitter_status_slugs( $id ), true ) ) {
+		return $prepared;
+	}
+	$cancelled = get_term_by( 'slug', 'storniert', 'inquiry_status' );
+	if ( $cancelled && array( (int) $cancelled->term_id ) === wp_parse_id_list( $terms ) ) {
+		return $prepared; // status ostaje isti (npr. mijenja se samo napomena)
+	}
+	return dogsitter_error( 'inquiry_cancelled', 'Diese Anfrage wurde storniert und kann nicht mehr geändert werden.', 409 );
+}, 10, 2 );
+
+// Prioritet 5: prije slanja e-maila kupcu (mail.php, prioritet 10).
+add_action( 'set_object_terms', function ( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {
+	if ( 'inquiry_status' !== $taxonomy || 'inquiry' !== get_post_type( $object_id ) ) {
+		return;
+	}
+	$slugs = dogsitter_status_slugs( $object_id );
+	// Kod dodavanja (`$append`) WordPress ne šalje stare vrijednosti, pa se gleda što je sada na zapisu.
+	$cancelled = dogsitter_is_status_change_blocked( $old_tt_ids ) || ( $append && in_array( 'storniert', $slugs, true ) );
+	if ( ! $cancelled || array( 'storniert' ) === $slugs ) {
+		return; // nije otkazan ili nema što vraćati
+	}
+	$GLOBALS['dogsitter_restoring_status'] = true;
+	wp_set_object_terms( $object_id, 'storniert', 'inquiry_status' );
+	$GLOBALS['dogsitter_restoring_status'] = false;
+}, 5, 6 );
+
+/**
  * CORS: samo adresa frontenda (jezgra WordPressa inače odgovara bilo kojem `Origin`-u, uz credentials).
  * Zamjena za `rest_send_cors_headers`; zahtjevi s tuđih adresa ne dobivaju nikakva CORS zaglavlja.
  */

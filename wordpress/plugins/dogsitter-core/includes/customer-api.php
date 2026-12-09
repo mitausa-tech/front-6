@@ -50,9 +50,31 @@ function dogsitter_dog_out( $post ) {
 	);
 }
 
+/** Podaci psa koje unosi kupac, kako su spremljeni (za usporedbu prije i poslije spremanja). */
+function dogsitter_dog_customer_data( $post_id ) {
+	$data = dogsitter_dog_out( get_post( $post_id ) );
+	unset( $data['id'], $data['meet_and_greet_done'], $data['compatible_with_meda'] );
+	// Drukčiji prijelomi redaka, rubni razmaci ili HTML entiteti (npr. nakon izmjene u wp-adminu) nisu izmjena.
+	return array_map( function ( $v ) {
+		return is_string( $v ) ? trim( str_replace( "\r\n", "\n", html_entity_decode( $v, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) : $v;
+	}, $data );
+}
+
+/**
+ * Upoznavanje vrijedi samo za podatke koje je vlasnica vidjela, pa ga svaka izmjena kupca poništava.
+ * Ocjena „no“ ostaje: ona nije odobrenje.
+ */
+function dogsitter_reset_approval( $post_id ) {
+	update_field( 'field_meet_and_greet_done', 0, $post_id );
+	if ( 'yes' === get_field( 'compatible_with_meda', $post_id ) ) {
+		update_field( 'field_compatible_with_meda', 'pending', $post_id );
+	}
+}
+
 /**
  * Provjerava i sprema polja psa koja kupac smije mijenjati. Polja „samo owner“
  * (meet_and_greet_done, compatible_with_meda, owner_notes) se ignoriraju.
+ * Prvo se provjere sva polja, pa se tek onda sprema (odbijen zahtjev ne mijenja ništa).
  * Vraća WP_Error ili true.
  */
 function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
@@ -64,13 +86,14 @@ function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
 		return array_key_exists( $k, $p );
 	};
 	$fields = array();
+	$name   = null;
+	$size   = null;
 
 	if ( $has( 'name' ) || $is_new ) {
 		$name = sanitize_text_field( (string) ( $p['name'] ?? '' ) );
 		if ( '' === $name || mb_strlen( $name ) > 60 ) {
 			return dogsitter_error( 'invalid_name', 'Bitte geben Sie einen Namen an (max. 60 Zeichen).', 400 );
 		}
-		wp_update_post( array( 'ID' => $post_id, 'post_title' => $name ) );
 	}
 	if ( $has( 'birth_year' ) && '' !== $p['birth_year'] && null !== $p['birth_year'] ) {
 		$y = (int) $p['birth_year'];
@@ -111,10 +134,21 @@ function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
 		if ( ! in_array( $p['size'], array( 'klein', 'mittel', 'gross' ), true ) ) {
 			return dogsitter_error( 'invalid_size', 'Ungültige Größe.', 400 );
 		}
-		wp_set_object_terms( $post_id, $p['size'], 'dog_size' );
+		$size = $p['size'];
+	}
+
+	$before = $is_new ? null : dogsitter_dog_customer_data( $post_id );
+	if ( null !== $name ) {
+		wp_update_post( array( 'ID' => $post_id, 'post_title' => $name ) );
+	}
+	if ( null !== $size ) {
+		wp_set_object_terms( $post_id, $size, 'dog_size' );
 	}
 	foreach ( $fields as $key => $value ) {
 		update_field( $key, $value, $post_id );
+	}
+	if ( ! $is_new && dogsitter_dog_customer_data( $post_id ) !== $before ) {
+		dogsitter_reset_approval( $post_id );
 	}
 	return true;
 }
@@ -251,6 +285,7 @@ add_action( 'rest_api_init', function () {
 				return dogsitter_error( 'not_cancellable', 'Diese Anfrage kann nicht storniert werden.', 409 );
 			}
 			wp_set_object_terms( $post->ID, 'storniert', 'inquiry_status' );
+			do_action( 'dogsitter_inquiry_cancelled', $post->ID, $st[0] );
 			return dogsitter_inquiry_out( get_post( $post->ID ) );
 		},
 	) );

@@ -49,6 +49,33 @@ add_action( 'dogsitter_inquiry_created', function ( $inquiry_id ) {
 	dogsitter_send_mail( $owner, 'Neue Anfrage', $body );
 } );
 
+/** Datum i vrijeme iz ACF-a (Y-m-d H:i:s) u de-AT obliku, bez pretvaranja vremenske zone. */
+function dogsitter_format_dt( $value ) {
+	$d = DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', (string) $value );
+	return $d ? $d->format( 'd.m.Y, H:i' ) : (string) $value;
+}
+
+/** Vlasnici: kupac je otkazao upit. */
+add_action( 'dogsitter_inquiry_cancelled', function ( $inquiry_id, $previous_status ) {
+	$post  = get_post( $inquiry_id );
+	$owner = get_option( 'admin_email' );
+	$user  = $post ? get_userdata( (int) $post->post_author ) : false;
+	if ( ! $user || ! $owner ) {
+		return;
+	}
+	// E-mail je običan tekst: „&amp;“ iz baze natrag u „&“.
+	$plain = function ( $text ) {
+		return html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	};
+	$body = $plain( $user->display_name ) . " ({$user->user_email}) hat eine Anfrage storniert:\n\n"
+		. $plain( $post->post_title ) . "\n"
+		. 'Beginn: ' . dogsitter_format_dt( get_field( 'start_at', $inquiry_id ) ) . "\n"
+		. 'Ende: ' . dogsitter_format_dt( get_field( 'end_at', $inquiry_id ) ) . "\n\n"
+		. ( 'bestaetigt' === $previous_status ? 'Achtung: Dieser Termin war bereits bestätigt.' : 'Die Anfrage war noch nicht bestätigt.' ) . "\n\n"
+		. 'Im Dashboard ansehen: ' . dogsitter_frontend_url() . "/dashboard/anfragen\n";
+	dogsitter_send_mail( $owner, 'Anfrage storniert', $body );
+}, 10, 2 );
+
 /** Kupcu: vlasnica je promijenila status upita. */
 add_action( 'set_object_terms', function ( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {
 	if ( 'inquiry_status' !== $taxonomy || 'inquiry' !== get_post_type( $object_id ) || empty( $old_tt_ids ) ) {
@@ -57,10 +84,13 @@ add_action( 'set_object_terms', function ( $object_id, $terms, $tt_ids, $taxonom
 	if ( ! array_diff( (array) $tt_ids, (array) $old_tt_ids ) && ! array_diff( (array) $old_tt_ids, (array) $tt_ids ) ) {
 		return; // nije se promijenilo
 	}
+	if ( dogsitter_is_status_change_blocked( $old_tt_ids ) ) {
+		return; // pokušaj promjene otkazanog upita: vraća se na „storniert“, kupcu se ništa ne šalje
+	}
 	$post = get_post( $object_id );
 	$user = $post ? get_userdata( (int) $post->post_author ) : false;
 	if ( ! $user || ( get_current_user_id() === $user->ID ) ) {
-		return; // kupac sam je otkazao: nema potrebe za e-mailom
+		return; // kupac sam je otkazao: njemu e-mail ne treba (vlasnici se šalje zasebno, vidi gore)
 	}
 	$term = wp_get_object_terms( $object_id, 'inquiry_status' );
 	$name = $term && ! is_wp_error( $term ) ? $term[0]->name : '';
