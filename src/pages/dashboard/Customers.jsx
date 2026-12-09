@@ -3,8 +3,15 @@ import { useAsync } from '../../hooks/useAsync';
 import { de } from '../../i18n/de-AT';
 import { fetchAllDogs, fetchCustomers, updateDogOwnerFields } from '../../services/owner';
 
+const ownerFields = (source) => ({
+  meetAndGreetDone: Boolean(source.meetAndGreetDone),
+  compatibleWithMeda: source.compatibleWithMeda || 'pending',
+  ownerNotes: source.ownerNotes || '',
+});
+
 function DogRow({ dog }) {
-  const [form, setForm] = useState({ meetAndGreetDone: dog.meetAndGreetDone, compatibleWithMeda: dog.compatibleWithMeda, ownerNotes: dog.ownerNotes });
+  const [saved, setSaved] = useState(() => ownerFields(dog));
+  const [form, setForm] = useState(saved);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -12,7 +19,14 @@ function DogRow({ dog }) {
     setBusy(true);
     setMsg('');
     try {
-      await updateDogOwnerFields(dog.id, form);
+      // Šalju se samo polja koja je vlasnica promijenila: starija stranica inače bi vratila upoznavanje
+      // koje je u međuvremenu poništila izmjena kupca. Odgovor poslužitelja zatim pokazuje stvarno stanje.
+      const changed = Object.fromEntries(Object.entries(form).filter(([key, value]) => value !== saved[key]));
+      if (Object.keys(changed).length > 0) {
+        const current = ownerFields((await updateDogOwnerFields(dog.id, changed)).acf);
+        setSaved(current);
+        setForm(current);
+      }
       setMsg(de.dash.saved);
     } catch (err) {
       setMsg(err.message);
