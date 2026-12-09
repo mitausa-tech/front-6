@@ -308,9 +308,49 @@ echo ' control=' . $mails;
 $res = "$(PhpRun ($php -creplace 'CANCELLED_ID', $open -creplace 'CONTROL_ID', $control))"
 Check 'otkazan upit: mimo REST-a (zamjena i dodavanje statusa) ostaje storniert, bez e-maila' ($res -match 'storniert;storniert;mails=0 control=1') $res
 
+"=== prikaz (& u imenima), datumi u e-mailu, brisanje neobaveznih polja, vremenska zona ==="
+# WordPress sprema "&" kao "&amp;" (naslov psa kupca, ime korisnika); API i e-mailovi moraju vracati obican tekst.
+$emC = "c$rid@test.invalid"; $pwC = 'Test-Passwort-C1'
+Req POST '/dogsitter/v1/register' $null @{ email = $emC; password = $pwC; name = 'Anna & Bert' } | Out-Null
+$r = Login $emC $pwC
+Check 'prijava: user_display_name je obican tekst' ($r.Json.user_display_name -eq 'Anna & Bert') "$($r.Json.user_display_name)"
+$me = Req GET '/dogsitter/v1/me' $r.Json.token
+Check '/me: display_name je obican tekst' ($me.Json.display_name -eq 'Anna & Bert') "$($me.Json.display_name)"
+Check 'e-mail za potvrdu: ime je obican tekst' ((MailLog) -match ('An: ' + [regex]::Escape($emC) + '[^\r\n]*\r?\nHallo Anna & Bert,'))
+$r = Req POST '/dogsitter/v1/my/dogs' $jA @{ name = 'Tom & Jerry'; breed = 'Mix'; sex = 'male'; size = 'mittel'; neutered = $true; birth_year = 2018; vaccinated_until = '2027-06-01' }
+$dogD = $r.Json.id
+Check 'pas: ime s & je obican tekst (POST)' ($r.Code -eq 201 -and $r.Json.name -eq 'Tom & Jerry') "$($r.Json.name)"
+Check 'pas: ime s & je obican tekst (popis)' ((MyDog $dogD).name -eq 'Tom & Jerry')
+Approve $dogD | Out-Null
+$pat = 'Betreff: Neue Anfrage\r?\nEs ist eine neue Anfrage eingegangen:\r?\n\r?\n[^\r\n]*Tom & Jerry\r?\nBeginn: 05\.04\.2027, 10:00\r?\nEnde: 05\.04\.2027, 11:30'
+$n = [regex]::Matches((MailLog), $pat).Count
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA @{ dog_id = $dogD; service_id = $sid['WALK']; start_at = '2027-04-05 10:00'; end_at = '2027-04-05 11:30' }
+Check 'e-mail "Neue Anfrage": naslov s obicnim & i datumi u de-AT obliku' ($r.Code -eq 201 -and [regex]::Matches((MailLog), $pat).Count -eq $n + 1) "$($r.Code)"
+$r = Req PUT "/dogsitter/v1/my/dogs/$dogD" $jA @{ breed = 'Beagle' }
+Check 'izostavljena polja ostaju (godina, cijepljenje, velicina)' ($r.Code -eq 200 -and $r.Json.birth_year -eq 2018 -and $r.Json.vaccinated_until -match '2027' -and $r.Json.size -eq 'mittel') "$($r.Code) $($r.Json.birth_year) $($r.Json.vaccinated_until) $($r.Json.size)"
+$r = Req PUT "/dogsitter/v1/my/dogs/$dogD" $jA @{ birth_year = ''; vaccinated_until = ''; size = '' }
+Check 'prazna vrijednost brise godinu, cijepljenje i velicinu' ($r.Code -eq 200 -and $null -eq $r.Json.birth_year -and -not $r.Json.vaccinated_until -and -not $r.Json.size) "$($r.Code) y=$($r.Json.birth_year) v=$($r.Json.vaccinated_until) s=$($r.Json.size)"
+$d = MyDog $dogD
+Check 'brisanje je trajno (popis)' ($null -eq $d.birth_year -and -not $d.vaccinated_until -and -not $d.size -and $d.name -eq 'Tom & Jerry')
+Check 'brisanje polja poništava upoznavanje' ($d.meet_and_greet_done -eq $false -and $d.compatible_with_meda -eq 'pending')
+# Svjeza instalacija ima timezone_string = "" i gmt_offset = 0 (UTC). Opcije se privremeno vracaju na to stanje (izravno u bazi), pa natrag.
+$php = @'
+global $wpdb;
+$get = function ( $n ) use ( $wpdb ) { return $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $n ) ); };
+$set = function ( $n, $v ) use ( $wpdb ) { $wpdb->update( $wpdb->options, array( 'option_value' => $v ), array( 'option_name' => $n ) ); wp_cache_delete( 'alloptions', 'options' ); wp_cache_delete( $n, 'options' ); };
+$tz = $get( 'timezone_string' ); $off = $get( 'gmt_offset' );
+$set( 'timezone_string', '' ); $set( 'gmt_offset', '0' );
+echo 'zadano=' . wp_timezone_string();
+$set( 'timezone_string', 'UTC' );
+echo ' odabrano=' . wp_timezone_string();
+$set( 'timezone_string', $tz ); $set( 'gmt_offset', $off );
+'@
+$tz = "$(PhpRun $php)"
+Check 'vremenska zona: zadano Europe/Vienna, a ručni odabir (UTC) se poštuje' ($tz -match 'zadano=Europe/Vienna odabrano=UTC') $tz
+
 "=== ciscenje ==="
 foreach ($e in $emA, $emB) { $uid = (Wp user get $e --field=ID | Select-Object -Last 1); foreach ($pt in 'dog','inquiry') { $ids = Wp post list --post_type=$pt --post_status=any --author=$uid --format=ids | Select-Object -Last 1; if ($ids -match '\d') { Wp post delete ($ids -split ' ') --force | Out-Null } } }
-Wp user delete (Wp user get $emA --field=ID | Select-Object -Last 1) (Wp user get $emB --field=ID | Select-Object -Last 1) --yes | Out-Null
+Wp user delete (Wp user get $emA --field=ID | Select-Object -Last 1) (Wp user get $emB --field=ID | Select-Object -Last 1) (Wp user get $emC --field=ID | Select-Object -Last 1) --yes | Out-Null
 Wp post delete $dayOffId --force | Out-Null
 $left = 0; foreach ($pt in 'dog','inquiry','day_off') { $left += [int](Wp post list --post_type=$pt --post_status=any --format=count | Select-Object -Last 1) }
 Check 'nema preostalih probnih zapisa (dog/inquiry/day_off)' ("$left".Trim() -eq '0') "left=$left"
