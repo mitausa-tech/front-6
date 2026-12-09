@@ -37,13 +37,13 @@ check('/dashboard bez prijave preusmjerava na /anmelden', (await evalJs('locatio
 await go('/konto');
 check('/konto bez prijave preusmjerava na /anmelden', (await evalJs('location.pathname')) === '/anmelden');
 
-await setInput('username', 'admin'); await setInput('password', 'pogresna-lozinka'); await submit(); await sleep(2000);
+await setInput('username', 'owner'); await setInput('password', 'pogresna-lozinka'); await submit(); await sleep(2000);
 const errText = await evalJs(`document.querySelector('.alert-danger')?.textContent`);
 check('pogresna lozinka: greska kao obican tekst na de-AT', errText === 'E-Mail-Adresse oder Passwort ist falsch.', JSON.stringify(errText));
 check('pogresna lozinka: nema tokena u localStorage', (await evalJs(`localStorage.getItem('dogsitter.auth')`)) === null);
 
-await setInput('username', 'admin'); await setInput('password', PW); await submit(); await sleep(3000);
-check('prijava admina -> /dashboard', (await evalJs('location.pathname')) === '/dashboard', await evalJs('location.pathname'));
+await setInput('username', 'owner'); await setInput('password', PW); await submit(); await sleep(3000);
+check('prijava vlasnice -> /dashboard', (await evalJs('location.pathname')) === '/dashboard', await evalJs('location.pathname'));
 const stored = JSON.parse((await evalJs(`localStorage.getItem('dogsitter.auth')`)) || '{}');
 check('localStorage: token + role=owner + emailVerified=true', Boolean(stored.token) && stored.role === 'owner' && stored.emailVerified === true, `role=${stored.role}`);
 check('dashboard prikazan (owner)', /Übersicht/.test(await evalJs('document.body.innerText')));

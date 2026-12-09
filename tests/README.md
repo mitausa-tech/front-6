@@ -1,11 +1,12 @@
 # Testovi (ručno pokretanje, lokalni stack)
 
 Preduvjeti: `docker compose up -d` (servis `wpcli` sam instalira WordPress i upiše seed; pričekaj da `docker compose logs wpcli` ispiše „Gotovo.“), `.env` popunjen. Testovi koriste e-mail adrese `*@test.invalid`
-i na kraju brišu sve što su stvorili. Admin lozinka se čita iz `.env` (nikad se ne ispisuje).
+i na kraju brišu sve što su stvorili. Prijavljuju se kao `owner` (korisnik kojeg stvara `wpcli`); lozinka se čita iz `.env` (nikad se ne ispisuje).
+Ako je lokalni WordPress ranije instaliran ručno s drugim korisničkim imenom, treba u njemu dodati administratora `owner` s istom lozinkom.
 
 | Skripta | Što provjerava | Pokretanje |
 | ------- | -------------- | ---------- |
-| `test-api.ps1` | faza 5: registracija, potvrda e-maila, JWT, pravila upita, zaštita REST-a, e-mailovi | `powershell -File tests\test-api.ps1` |
+| `test-api.ps1` | faza 5: registracija, potvrda e-maila, JWT, pravila upita, zaštita REST-a, e-mailovi, poništavanje upoznavanja, otkazivanje | `powershell -File tests\test-api.ps1` |
 | `test-reset-password.ps1` | „Passwort vergessen“, opoziv starih JWT-ova | `powershell -File tests\test-reset-password.ps1` |
 | `test-contact-server.mjs` | `server.js` (`/api/contact`) uz lažni Resend | `node tests/test-contact-server.mjs` (treba `npm run build`) |
 | `browser-public.mjs` | faza 7.1: javne stranice | dev server (`npm run web`), zatim `node tests/browser-public.mjs` |

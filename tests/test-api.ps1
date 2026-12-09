@@ -69,7 +69,7 @@ $jA = $r.Json.token
 Check 'odgovor ima role=customer i email_verified=false' ($r.Json.role -eq 'customer' -and $r.Json.email_verified -eq $false) "role=$($r.Json.role) ev=$($r.Json.email_verified)"
 $pl = Payload $jA
 Check 'exp - iat = 604800 (7 dana)' (($pl.exp - $pl.iat) -eq 604800) "diff=$($pl.exp - $pl.iat)"
-$ro = Login 'admin' $adminPw
+$ro = Login 'owner' $adminPw
 $jO = $ro.Json.token
 Check 'admin: role=owner, email_verified=true' ($ro.Json.role -eq 'owner' -and $ro.Json.email_verified -eq $true) "role=$($ro.Json.role)"
 
@@ -235,6 +235,79 @@ Check 'availability: samo ocekivani kljucevi, bez osobnih podataka' ((($r.Json.P
 $r = Req GET '/dogsitter/v1/availability?from=2027-03-01&to=2029-01-01'; Check 'availability: prevelik raspon = 400' ($r.Code -eq 400)
 $r = Req GET '/dogsitter/v1/availability?from=bla&to=x'; Check 'availability: nevaljan = 400' ($r.Code -eq 400)
 
+"=== izmjena psa ponistava upoznavanje ==="
+# Poseban pas, da provjere iznad ne ovise o ovima. Odobrenje ide preko REST-a, isto kao iz dashboarda.
+$base1 = @{ name = 'Max & Moritz'; breed = 'Dackel'; sex = 'female'; size = 'klein'; neutered = $false; birth_year = 2020; vaccinated_until = '2027-05-01'; health_notes = "Zeile 1`nZeile 2"; behavior_notes = '' }
+$dogC = (Req POST '/dogsitter/v1/my/dogs' $jA $base1).Json.id
+function Approve($id, $compat = 'yes') { Req POST "/wp/v2/dog/$id" $jO @{ acf = @{ meet_and_greet_done = $true; compatible_with_meda = $compat } } }
+function MyDog($id) { (Req GET '/dogsitter/v1/my/dogs' $jA).Json | Where-Object { $_.id -eq $id } }
+Approve $dogC | Out-Null
+$d = MyDog $dogC
+Check 'vlasnica odobrava preko REST-a (to ne ponistava samo sebe)' ($d.meet_and_greet_done -eq $true -and $d.compatible_with_meda -eq 'yes')
+$r = Req PUT "/dogsitter/v1/my/dogs/$dogC" $jA $base1
+Check 'spremanje bez ikakve promjene: odobrenje ostaje' ($r.Code -eq 200 -and $r.Json.meet_and_greet_done -eq $true -and $r.Json.compatible_with_meda -eq 'yes') "$($r.Code) mg=$($r.Json.meet_and_greet_done) c=$($r.Json.compatible_with_meda)"
+$r = Req PUT "/dogsitter/v1/my/dogs/$dogC" $jA @{ name = 'Anderer Hund'; size = 'gross'; birth_year = 1800 }
+$d = MyDog $dogC
+Check 'odbijen zahtjev (kriva godina) ne mijenja ni ime ni velicinu' ($r.Code -eq 400 -and $d.name -notmatch 'Anderer' -and $d.size -eq 'klein' -and $d.meet_and_greet_done -eq $true) "$($r.Code) name=$($d.name) size=$($d.size)"
+$changes = @(
+  @{ name = 'Rex' }, @{ breed = 'Kangal' }, @{ sex = 'male' }, @{ size = 'gross' }, @{ neutered = $true },
+  @{ birth_year = 2019 }, @{ vaccinated_until = '2028-05-01' }, @{ health_notes = 'neu' }, @{ behavior_notes = 'neu' }
+)
+foreach ($c in $changes) {
+  Approve $dogC | Out-Null
+  $r = Req PUT "/dogsitter/v1/my/dogs/$dogC" $jA $c
+  Check "izmjena polja $($c.Keys) ponistava upoznavanje" ($r.Code -eq 200 -and $r.Json.meet_and_greet_done -eq $false -and $r.Json.compatible_with_meda -eq 'pending') "$($r.Code) mg=$($r.Json.meet_and_greet_done) c=$($r.Json.compatible_with_meda)"
+}
+$walk = @{ dog_id = $dogC; service_id = $sid['WALK']; start_at = '2027-04-01 10:00' }
+$r = Req POST '/dogsitter/v1/my/inquiries' $jA $walk
+Check 'nakon izmjene: Gassi -> 409 meet_and_greet_required' ($r.Code -eq 409 -and $r.Json.code -eq 'meet_and_greet_required') "$($r.Code) $($r.Json.code)"
+Approve $dogC 'no' | Out-Null
+$r = Req PUT "/dogsitter/v1/my/dogs/$dogC" $jA @{ breed = 'Pudel' }
+Check 'ocjena "no" ostaje i nakon izmjene' ($r.Json.compatible_with_meda -eq 'no' -and $r.Json.meet_and_greet_done -eq $false) "c=$($r.Json.compatible_with_meda)"
+
+"=== otkazivanje: e-mail vlasnici, otkazan upit je konacan ==="
+function MailLog { docker exec atsiladidogsitter-wordpress-1 cat /tmp/wp-debug.log | Out-String }
+function StatusMails { [regex]::Matches((MailLog), [regex]::Escape("An: $emA") + ' \| Betreff: Ihre Anfrage').Count }
+function CancelMails { [regex]::Matches((MailLog), 'Betreff: Anfrage storniert\r?\n[^\r\n]*' + [regex]::Escape($emA)).Count }
+function StatusOf($id) { ((Req GET '/dogsitter/v1/my/inquiries' $jA).Json | Where-Object { $_.id -eq $id }).status }
+$termId = @{}; foreach ($t in $st) { $termId[$t.slug] = $t.id }
+Approve $dogC | Out-Null
+$open = (Req POST '/dogsitter/v1/my/inquiries' $jA $walk).Json.id
+$booked = (Req POST '/dogsitter/v1/my/inquiries' $jA (M $walk @{ start_at = '2027-04-02 10:00' })).Json.id
+Req POST "/wp/v2/inquiry/$booked" $jO @{ inquiry_status = @($termId['bestaetigt']) } | Out-Null
+$n = CancelMails
+Req POST "/dogsitter/v1/my/inquiries/$open/cancel" $jA | Out-Null
+Check 'otkazivanje otvorenog upita: e-mail vlasnici' ((CancelMails) -eq $n + 1) "$n -> $(CancelMails)"
+Req POST "/dogsitter/v1/my/inquiries/$booked/cancel" $jA | Out-Null
+$log = MailLog
+Check 'otkazivanje potvrdjenog termina: e-mail s upozorenjem i de-AT datumom' ((CancelMails) -eq $n + 2 -and $log -match 'Beginn: 02\.04\.2027, 10:00' -and $log -match 'bereits best')
+$mails = StatusMails
+foreach ($to in 'bestaetigt', 'neu', 'abgelehnt', 'erledigt') {
+  $r = Req POST "/wp/v2/inquiry/$open" $jO @{ inquiry_status = @($termId[$to]) }
+  Check "otkazan upit -> $to preko REST-a = 409 inquiry_cancelled" ($r.Code -eq 409 -and $r.Json.code -eq 'inquiry_cancelled' -and (StatusOf $open) -eq 'storniert') "$($r.Code) $($r.Json.code)"
+}
+$r = Req POST "/wp/v2/inquiry/$open" $jO @{ inquiry_status = @() }
+Check 'otkazan upit: ni uklanjanje statusa nije moguce' ($r.Code -eq 409 -and (StatusOf $open) -eq 'storniert') "$($r.Code)"
+$r = Req POST "/wp/v2/inquiry/$open" $jO @{ inquiry_status = @($termId['storniert']) }
+Check 'otkazan upit: isti status (npr. uz izmjenu napomene) je dopusten' ($r.Code -eq 200) "$($r.Code)"
+Check 'otkazan upit: odbijeni REST zahtjevi ne salju kupcu e-mail' ((StatusMails) -eq $mails) "$mails -> $(StatusMails)"
+# Mimo REST-a (wp-admin, WP-CLI). CLI kontejner ne pise e-mailove u log, pa se broje filterom u istom pozivu.
+# CONTROL je obican upit: pokazuje da brojac zaista vidi e-mail kad promjena prodje.
+$control = (Req POST '/dogsitter/v1/my/inquiries' $jA (M $walk @{ start_at = '2027-04-03 10:00' })).Json.id
+$php = @'
+$mails = 0;
+add_filter( 'pre_wp_mail', function () use ( &$mails ) { $mails++; return true; }, 99 );
+foreach ( array( false, true ) as $append ) {
+	wp_set_object_terms( CANCELLED_ID, 'bestaetigt', 'inquiry_status', $append );
+	echo implode( ',', wp_get_object_terms( CANCELLED_ID, 'inquiry_status', array( 'fields' => 'slugs' ) ) ) . ';';
+}
+echo 'mails=' . $mails;
+wp_set_object_terms( CONTROL_ID, 'bestaetigt', 'inquiry_status' );
+echo ' control=' . $mails;
+'@
+$res = "$(PhpRun ($php -creplace 'CANCELLED_ID', $open -creplace 'CONTROL_ID', $control))"
+Check 'otkazan upit: mimo REST-a (zamjena i dodavanje statusa) ostaje storniert, bez e-maila' ($res -match 'storniert;storniert;mails=0 control=1') $res
+
 "=== ciscenje ==="
 foreach ($e in $emA, $emB) { $uid = (Wp user get $e --field=ID | Select-Object -Last 1); foreach ($pt in 'dog','inquiry') { $ids = Wp post list --post_type=$pt --post_status=any --author=$uid --format=ids | Select-Object -Last 1; if ($ids -match '\d') { Wp post delete ($ids -split ' ') --force | Out-Null } } }
 Wp user delete (Wp user get $emA --field=ID | Select-Object -Last 1) (Wp user get $emB --field=ID | Select-Object -Last 1) --yes | Out-Null
@@ -246,19 +319,19 @@ Check 'usluge: 6 komada, cijene netaknute' ($s.Count -eq 6 -and (($s | Sort-Obje
 foreach ($p in 'dog', 'inquiry', 'day_off') { $u = Req GET "/wp/v2/$p"; Check "anonimno /wp/v2/$p opet []" ($u.Raw.Trim() -eq '[]') }
 "=== jednake greske prijave ==="
 $l1 = Login "nepostoji$rid@test.invalid" 'x'
-$l2 = Login 'admin' 'kriva-lozinka-xyz'
+$l2 = Login 'owner' 'kriva-lozinka-xyz'
 $l3 = Login "nepostoji$rid" 'x'
-Check 'prijava: nepoznati e-mail, krivi admin-password i nepoznato ime daju isti odgovor' ($l1.Code -eq 403 -and $l1.Raw -eq $l2.Raw -and $l2.Raw -eq $l3.Raw -and $l1.Json.code -eq 'invalid_credentials') $l1.Raw
+Check 'prijava: nepoznati e-mail, kriva lozinka vlasnice i nepoznato ime daju isti odgovor' ($l1.Code -eq 403 -and $l1.Raw -eq $l2.Raw -and $l2.Raw -eq $l3.Raw -and $l1.Json.code -eq 'invalid_credentials') $l1.Raw
 
 function WpLoginError($user) {
   $h = & curl.exe -s -b 'wordpress_test_cookie=WP%20Cookie%20check' -d "log=$user&pwd=pogresna-lozinka-1&testcookie=1&wp-submit=Log+In" "$($base -replace '/wp-json$','')/wp-login.php" | Out-String
   if ($h -match 'id="login_error"[^>]*>([\s\S]*?)</div>') { ($Matches[1] -replace '<[^>]+>', '' -replace '\s+', ' ').Trim() } else { 'NO ERROR BOX' }
 }
-$e1 = WpLoginError "nepostoji$rid@test.invalid"; $e2 = WpLoginError 'admin'
-Check 'wp-login.php: isti tekst greske za nepoznat racun i admina' ($e1 -eq $e2 -and $e1 -ne 'NO ERROR BOX') "$e1 | $e2"
+$e1 = WpLoginError "nepostoji$rid@test.invalid"; $e2 = WpLoginError 'owner'
+Check 'wp-login.php: isti tekst greske za nepoznat racun i vlasnicu' ($e1 -eq $e2 -and $e1 -ne 'NO ERROR BOX') "$e1 | $e2"
 $loc = { param($u) (& curl.exe -s -i -b 'wordpress_test_cookie=WP%20Cookie%20check' -d "user_login=$u&redirect_to=&wp-submit=x" "$($base -replace '/wp-json$','')/wp-login.php?action=lostpassword" | Select-String '^Location:').Line.Trim() }
-$l1 = & $loc "nepostoji$rid@test.invalid"; $l2 = & $loc 'admin'
-Check 'wp-login.php lostpassword: isto preusmjeravanje za nepoznat racun i admina' ($l1 -eq $l2 -and $l1) "$l1 | $l2"
+$l1 = & $loc "nepostoji$rid@test.invalid"; $l2 = & $loc 'owner'
+Check 'wp-login.php lostpassword: isto preusmjeravanje za nepoznat racun i vlasnicu' ($l1 -eq $l2 -and $l1) "$l1 | $l2"
 
 "=== UKUPNO NEUSPJEHA: $script:fails ==="
 

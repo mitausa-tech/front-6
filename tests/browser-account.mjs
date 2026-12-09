@@ -78,6 +78,16 @@ await submitForm(); await sleep(2500);
 let t = await text();
 check('pas spremljen i prikazan', /Rex/.test(t) && /Kennenlernen noch offen/.test(t));
 
+// --- skica novog psa ne smije prebrisati postojeceg
+await clickBtn('Hund hinzufügen'); await sleep(300);
+await setVal('d-name', 'Skizze');
+check('uz otvoren obrazac nema gumba "Bearbeiten"', (await clickBtn('Bearbeiten')) === false);
+await clickBtn('Abbrechen'); await sleep(300);
+await clickBtn('Bearbeiten'); await sleep(300);
+const formName = await evalJs(`document.getElementById('d-name').value`);
+check('"Bearbeiten" puni obrazac podacima tog psa, ne skicom', formName === 'Rex', formName);
+await clickBtn('Abbrechen'); await sleep(300);
+
 // --- novi upit: samo Kennenlernen je ponudjen
 await go('/konto/anfrage-neu');
 await setVal('q-dog', await evalJs(`document.querySelector('#q-dog option:not([value=""])').value`)); await sleep(500);
