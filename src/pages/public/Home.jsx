@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import InfoCircle from 'react-bootstrap-icons/dist/icons/info-circle';
+import Blocks from '../../components/Blocks';
 import Picture from '../../components/Picture';
 import { de } from '../../i18n/de-AT';
 import { useAsync } from '../../hooks/useAsync';
@@ -43,7 +44,9 @@ export default function Home() {
         <Picture slot="meda" />
         <div>
           <h2 className="h3">{de.home.medaTitle}</h2>
-          {age ? <p className="mb-0">{de.home.meda(age)}</p> : null}
+          {age ? <p>{de.home.meda(age)}</p> : null}
+          {/* Priča piše vlasnica u wp-adminu (stranica „Startseite“); dok je prazna, ne prikazuje se ništa. */}
+          <Blocks blocks={data?.blocks ?? []} />
         </div>
       </section>
     </>

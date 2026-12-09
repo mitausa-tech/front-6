@@ -13,7 +13,16 @@ a { text-underline-offset: 0.18em; }
 
 // Vidljiv fokus svuda (terakota prsten s odmakom)
 :focus-visible { outline: 3px solid $terracotta; outline-offset: 3px; }
+// Bootstrap ovim komponentama postavlja `outline: 0` uz veću specifičnost od pravila iznad, pa im se prsten mora postaviti izričito.
+.btn:focus-visible, .btn-check:focus-visible + .btn, .nav-link:focus-visible, .page-link:focus-visible, .btn-close:focus-visible, .navbar-toggler:focus-visible {
+  outline: 3px solid $terracotta; outline-offset: 3px; box-shadow: none;
+}
 .form-control:focus-visible, .form-select:focus-visible { outline: none; }
+
+// Tekst iz WordPressa (pravne stranice, opisi): prijelomi redaka ostaju
+.pre-line { white-space: pre-line; }
+.hp-field { position: absolute; left: -9999px; } // honeypot za botove
+.col-price { width: 7.5rem; }
 
 .skip-link {
   position: absolute; left: 1rem; top: -4rem; z-index: 1100; background: $green; color: #fff; padding: 0.6rem 1rem; border-radius: $border-radius-pill;
@@ -23,7 +32,6 @@ a { text-underline-offset: 0.18em; }
 // Gumbi: glavni poziv na akciju je terakota, primarni je zeleni
 .btn { transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.15s; }
 .btn:active { transform: translateY(1px); }
-.btn:focus-visible { box-shadow: none; }
 .btn-primary { --bs-btn-hover-bg: #{$green-deep}; --bs-btn-hover-border-color: #{$green-deep}; --bs-btn-active-bg: #{$green-deep}; --bs-btn-active-border-color: #{$green-deep}; --bs-btn-disabled-bg: #{$green}; --bs-btn-disabled-border-color: #{$green}; }
 .btn-accent { --bs-btn-color: #fff; --bs-btn-bg: #{$terracotta}; --bs-btn-border-color: #{$terracotta}; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #{$terracotta-deep}; --bs-btn-hover-border-color: #{$terracotta-deep}; --bs-btn-active-color: #fff; --bs-btn-active-bg: #{$terracotta-deep}; --bs-btn-active-border-color: #{$terracotta-deep}; --bs-btn-disabled-bg: #{$terracotta}; --bs-btn-disabled-border-color: #{$terracotta}; }
 .btn-outline-primary, .btn-outline-secondary, .btn-outline-danger, .btn-outline-dark { --bs-btn-border-width: 2px; }

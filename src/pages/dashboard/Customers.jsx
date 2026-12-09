@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useAsync } from '../../hooks/useAsync';
 import { de } from '../../i18n/de-AT';
 import { fetchAllDogs, fetchCustomers, updateDogOwnerFields } from '../../services/owner';
+import { dogAgeLabel } from '../../utils/dog';
+import { formatDate } from '../../utils/format';
 
 const ownerFields = (source) => ({
   meetAndGreetDone: Boolean(source.meetAndGreetDone),
@@ -10,6 +12,7 @@ const ownerFields = (source) => ({
 });
 
 function DogRow({ dog }) {
+  const [today] = useState(() => new Date().toLocaleDateString('sv-SE')); // lokalni datum kao "2026-12-09"
   const [saved, setSaved] = useState(() => ownerFields(dog));
   const [form, setForm] = useState(saved);
   const [msg, setMsg] = useState('');
@@ -36,7 +39,26 @@ function DogRow({ dog }) {
 
   return (
     <div className="border rounded p-3 mb-2">
-      <h3 className="h6">{dog.name} <span className="text-muted fw-normal">{[dog.breed, dog.birthYear].filter(Boolean).join(' · ')}</span></h3>
+      <h3 className="h6">
+        {dog.name}{' '}
+        <span className="text-muted fw-normal" title={dog.birthYear ? String(dog.birthYear) : undefined}>
+          {[dog.breed, dogAgeLabel(dog.birthYear)].filter(Boolean).join(' · ')}
+        </span>
+      </h3>
+      <p className="small mb-1">
+        {[dog.sex && (dog.sex === 'male' ? de.dogs.male : de.dogs.female), dog.neutered && de.dogs.neuteredShort, dog.size && de.dogs.sizes[dog.size]]
+          .filter(Boolean)
+          .join(' · ')}
+        {dog.vaccinatedUntil && (
+          <>
+            {' · '}
+            <span className={dog.vaccinatedUntil < today ? 'text-danger fw-semibold' : undefined}>
+              {de.dash.vaccinated} {formatDate(dog.vaccinatedUntil)}
+              {dog.vaccinatedUntil < today ? ` ${de.dogs.vaccinatedExpired}` : ''}
+            </span>
+          </>
+        )}
+      </p>
       {dog.healthNotes && <p className="small mb-1"><strong>{de.dogs.healthNotes}:</strong> {dog.healthNotes}</p>}
       {dog.behaviorNotes && <p className="small mb-2"><strong>{de.dogs.behaviorNotes}:</strong> {dog.behaviorNotes}</p>}
       <div className="row g-2 align-items-end">

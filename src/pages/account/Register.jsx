@@ -48,7 +48,7 @@ export default function Register() {
               <input id="r-password" type="password" className="form-control" autoComplete="new-password" required minLength={8} maxLength={200} value={form.password} onChange={set('password')} />
             </div>
             {/* Honeypot (bots ga popunjavaju) */}
-            <div style={{ position: 'absolute', left: '-9999px' }} aria-hidden="true">
+            <div className="hp-field" aria-hidden="true">
               <input tabIndex={-1} autoComplete="off" value={form.website} onChange={set('website')} />
             </div>
             {error && (

@@ -3,6 +3,7 @@ import Picture from '../../components/Picture';
 import { useAsync } from '../../hooks/useAsync';
 import { de } from '../../i18n/de-AT';
 import { createDog, getDogs, updateDog } from '../../services/customer';
+import { dogAgeLabel } from '../../utils/dog';
 import { formatDate } from '../../utils/format';
 
 const EMPTY = { name: '', breed: '', birthYear: '', sex: 'female', neutered: false, size: '', vaccinatedUntil: '', healthNotes: '', behaviorNotes: '' };
@@ -123,7 +124,7 @@ export default function Dogs() {
             <div>
               <h2 className="h5 mb-1">{d.name}</h2>
               <p className="mb-1 text-muted small">
-                {[d.breed, d.birthYear, d.sex === 'male' ? de.dogs.male : de.dogs.female, d.size && de.dogs.sizes[d.size]].filter(Boolean).join(' · ')}
+                {[d.breed, dogAgeLabel(d.birthYear), d.sex === 'male' ? de.dogs.male : de.dogs.female, d.size && de.dogs.sizes[d.size]].filter(Boolean).join(' · ')}
                 {d.vaccinatedUntil ? ` · ${de.dogs.vaccinatedUntil} ${formatDate(d.vaccinatedUntil)}` : ''}
               </p>
               <span className={`badge ${d.compatibleWithMeda === 'yes' ? 'text-bg-success' : d.compatibleWithMeda === 'no' ? 'text-bg-danger' : 'text-bg-secondary'}`}>

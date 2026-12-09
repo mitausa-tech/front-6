@@ -69,6 +69,7 @@ export const de = {
   },
   legal: {
     pending: 'Dieser Text wird noch ergänzt.',
+    loadError: 'Dieser Text kann gerade nicht geladen werden. Bitte versuchen Sie es später erneut.',
   },
   account: {
     title: 'Mein Konto',
@@ -80,6 +81,11 @@ export const de = {
     resend: 'Link erneut senden',
     resent: 'Wir haben Ihnen einen neuen Link geschickt.',
     nextSteps: 'So geht es weiter: Legen Sie Ihren Hund an, vereinbaren Sie ein kostenloses Kennenlernen und senden Sie danach Ihre Anfrage.',
+    myDogs: 'Meine Hunde und das Kennenlernen',
+    noDogs: 'Sie haben noch keinen Hund angelegt.',
+    addDog: 'Hund anlegen',
+    meetRequest: 'Kennenlernen anfragen',
+    nextAppointments: 'Nächste Termine',
   },
   register: {
     title: 'Registrieren',
@@ -137,6 +143,9 @@ export const de = {
       yes: 'Kennenlernen erledigt: passt zu Meda',
       no: 'Passt leider nicht zu Meda',
     },
+    age: (years) => (years < 1 ? 'unter 1 Jahr' : years === 1 ? '1 Jahr' : `${years} Jahre`),
+    neuteredShort: 'kastriert',
+    vaccinatedExpired: '(abgelaufen)',
   },
   inquiries: {
     title: 'Meine Anfragen und Termine',
@@ -147,6 +156,8 @@ export const de = {
     from: 'Beginn',
     to: 'Ende',
     status: { neu: 'Neu', bestaetigt: 'Bestätigt', abgelehnt: 'Abgelehnt', erledigt: 'Erledigt', storniert: 'Storniert' },
+    upcomingTitle: 'Nächste Termine',
+    allTitle: 'Alle Anfragen',
   },
   newInquiry: {
     title: 'Neue Anfrage',
@@ -163,6 +174,10 @@ export const de = {
     hiddenInfo:
       'Weitere Leistungen sind erst nach dem Kennenlernen mit Meda buchbar. Bitte wählen Sie zuerst „Kennenlernen“.',
     done: 'Danke, Ihre Anfrage ist eingegangen. Sie hören bald von mir.',
+    dayOff: 'An mindestens einem der gewählten Tage ist leider keine Betreuung möglich. Bitte wählen Sie einen anderen Zeitraum.',
+    booked: 'Hinweis: An mindestens einem der gewählten Tage gibt es bereits einen bestätigten Termin. Ihre Anfrage wird trotzdem geprüft.',
+    estimate: (amount) => `Voraussichtlicher Preis: ca. ${amount}`,
+    estimateNote: 'Unverbindliche Schätzung. Die Anfahrt bis 1 km ist im Preis enthalten.',
   },
   dash: {
     title: 'Übersicht',
@@ -186,6 +201,11 @@ export const de = {
     save: 'Speichern',
     saved: 'Gespeichert.',
     noDogs: 'Noch keine Hunde.',
+    vaccinated: 'Impfung gültig bis',
+    inquiryNote: 'Interne Notiz zur Anfrage (für Kunden unsichtbar)',
+    upcomingTitle: 'Nächste Termine',
+    noUpcoming: 'Keine bevorstehenden Termine.',
+    priceInvalid: 'Bitte geben Sie einen gültigen Preis ein, z. B. 18,00 oder 1.800,00.',
     servicesTitle: 'Leistungen & Preise',
     priceEuro: 'Preis (€)',
     unitNote: 'Hinweis zur Einheit',
@@ -231,6 +251,9 @@ export const de = {
       day_off: 'An diesem Tag ist leider keine Betreuung möglich.',
       not_cancellable: 'Diese Anfrage kann nicht mehr storniert werden.',
       inquiry_cancelled: 'Diese Anfrage wurde storniert und kann nicht mehr geändert werden.',
+      appointment_past: 'Dieser Termin hat bereits begonnen und kann nicht mehr storniert werden.',
+      too_many_mails: 'Zu viele E-Mails für heute. Bitte versuchen Sie es morgen erneut.',
+      too_many_inquiries: 'Sie haben in den letzten 24 Stunden zu viele Anfragen gesendet. Bitte versuchen Sie es später erneut.',
       not_found: 'Der Eintrag wurde nicht gefunden.',
       too_many_dogs: 'Sie haben die Höchstzahl an Hunden erreicht.',
       too_many_open_inquiries: 'Sie haben zu viele offene Anfragen. Bitte warten Sie auf eine Antwort.',

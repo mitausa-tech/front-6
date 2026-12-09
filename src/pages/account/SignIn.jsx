@@ -14,8 +14,14 @@ export default function SignIn() {
 
   const home = (r) => (r === 'owner' ? '/dashboard' : '/konto');
 
+  // Stranica koju je korisnik tražio (ProtectedRoute je pamti u `state.from`). Bez ovoga bi ovo preusmjeravanje, koje se
+  // pokrene čim `login` postavi prijavu, pobijedilo `navigate(from)` ispod.
+  // `from` se poštuje samo ako odgovara ulozi: vlasnica koja je tražila /konto ne završava ponovno na /konto (preusmjerenje na /).
+  const fits = (path, r) => path.startsWith(r === 'owner' ? '/dashboard' : '/konto');
+  const target = (r) => (location.state?.from && fits(location.state.from, r) ? location.state.from : home(r));
+
   if (isLoggedIn) {
-    return <Navigate to={home(role)} replace />;
+    return <Navigate to={target(role)} replace />;
   }
 
   const handleSubmit = async (event) => {
@@ -24,7 +30,7 @@ export default function SignIn() {
     setBusy(true);
     try {
       const user = await login(username.trim(), password);
-      navigate(location.state?.from || home(user.role), { replace: true });
+      navigate(target(user.role), { replace: true });
     } catch (err) {
       setError(err.message); // običan tekst, nikad HTML
     } finally {

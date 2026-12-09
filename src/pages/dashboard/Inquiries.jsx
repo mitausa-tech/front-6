@@ -1,10 +1,42 @@
 import { useState } from 'react';
 import { useAsync } from '../../hooks/useAsync';
 import { de } from '../../i18n/de-AT';
-import { fetchAllDogs, fetchAllInquiries, fetchAllServices, fetchCustomers, fetchStatusTerms, setInquiryStatus } from '../../services/owner';
+import { fetchAllDogs, fetchAllInquiries, fetchAllServices, fetchCustomers, fetchStatusTerms, setInquiryStatus, updateInquiryNote } from '../../services/owner';
 import { formatDateTime, formatPrice } from '../../utils/format';
 
 const FILTERS = ['neu', 'bestaetigt', 'abgelehnt', 'erledigt', 'storniert'];
+
+/** Interna napomena vlasnice uz upit (kupac je ne vidi); sprema se zasebno, bez ponovnog učitavanja popisa. */
+function OwnerNote({ inquiry }) {
+  const [value, setValue] = useState(inquiry.ownerNote);
+  const [saved, setSaved] = useState(inquiry.ownerNote);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      await updateInquiryNote(inquiry.id, value);
+      setSaved(value);
+      setMsg(de.dash.saved);
+    } catch (err) {
+      setMsg(err.message);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="row g-2 align-items-end mb-2">
+      <div className="col">
+        <label className="form-label small mb-0" htmlFor={`note-${inquiry.id}`}>{de.dash.inquiryNote}</label>
+        <textarea id={`note-${inquiry.id}`} className="form-control form-control-sm" rows={1} maxLength={2000} value={value} onChange={(e) => setValue(e.target.value)} />
+      </div>
+      <div className="col-auto">
+        <button type="button" className="btn btn-sm btn-outline-primary" disabled={busy || value === saved} onClick={save}>{de.dash.save}</button>
+      </div>
+      {msg && <div className="col-12 small">{msg}</div>}
+    </div>
+  );
+}
 
 export default function Inquiries() {
   const [version, setVersion] = useState(0);
@@ -66,6 +98,7 @@ export default function Inquiries() {
                 </p>
               )}
               {q.message && <p className="mb-2 small">{q.message}</p>}
+              <OwnerNote inquiry={q} />
               <div className="d-flex gap-2">
                 {q.status === 'neu' && (
                   <>

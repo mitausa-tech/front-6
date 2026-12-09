@@ -2,21 +2,24 @@ import { useState } from 'react';
 import { useAsync } from '../../hooks/useAsync';
 import { de } from '../../i18n/de-AT';
 import { fetchAllServices, updateService } from '../../services/owner';
+import { parsePriceToCents, priceToInput } from '../../utils/format';
 
 function Row({ service }) {
-  const [euro, setEuro] = useState((service.priceCents / 100).toFixed(2).replace('.', ','));
+  const [euro, setEuro] = useState(priceToInput(service.priceCents));
   const [unitNote, setUnitNote] = useState(service.unitNote);
   const [isActive, setIsActive] = useState(service.isActive);
   const [msg, setMsg] = useState('');
 
   const save = async () => {
-    const cents = Math.round(parseFloat(euro.replace(',', '.')) * 100);
-    if (!Number.isFinite(cents) || cents < 0) {
-      setMsg(de.errors.generic);
+    // "1.800,00" (de-AT) ne smije postati € 1,80: parsiranje je strogo, a neispravan unos se odbija.
+    const cents = parsePriceToCents(euro);
+    if (cents === null) {
+      setMsg(de.dash.priceInvalid);
       return;
     }
     try {
       await updateService(service, { priceCents: cents, unitNote, isActive });
+      setEuro(priceToInput(cents));
       setMsg(de.dash.saved);
     } catch (err) {
       setMsg(err.message);
@@ -26,7 +29,7 @@ function Row({ service }) {
   return (
     <tr>
       <td>{service.title}</td>
-      <td style={{ width: 120 }}>
+      <td className="col-price">
         <input aria-label={de.dash.priceEuro} className="form-control form-control-sm" inputMode="decimal" value={euro} onChange={(e) => setEuro(e.target.value)} />
       </td>
       <td>

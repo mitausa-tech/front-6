@@ -17,7 +17,6 @@ export default function Picture({ slot, className = '', eager = false, alt }) {
       width={s.width}
       height={s.height}
       alt={text}
-      style={{ aspectRatio: s.ratio }}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
     />
