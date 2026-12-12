@@ -2,6 +2,7 @@
   "name": "dog-sitter",
   "version": "0.1.0",
   "private": true,
+  "homepage": "/siladi",
   "scripts": {
     "start": "concurrently -k \"npm:server\" \"npm:web\"",
     "web": "vite",

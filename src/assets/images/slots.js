@@ -2,16 +2,16 @@
 // Zamjena placeholdera pravom fotografijom: zamijenite datoteku (isti naziv) ili promijenite jedan import ispod.
 // Omjer (`ratio`) se postavlja CSS-om (aspect-ratio + object-fit: cover), pa fotografija bilo koje veličine ne lomi raspored.
 import logo from './placeholders/logo.svg';
-import hero from './placeholders/hero.svg';
-import meda from './placeholders/meda.svg';
+import hero from './meda/IMG_20210131_140201.jpg';
+import meda from './meda/2735f677-c181-4e1e-a5d7-4eae31d78b27.jpg';
 import owner from './placeholders/owner.svg';
-import serviceMeetGreet from './placeholders/service-meetgreet.svg';
-import serviceWalk from './placeholders/service-gassi.svg';
-import serviceDayCare from './placeholders/service-tagesbetreuung.svg';
-import serviceOvernight from './placeholders/service-uebernachtung.svg';
-import serviceHomeVisit from './placeholders/service-hausbesuch.svg';
-import serviceVet from './placeholders/service-tierarzt.svg';
-import emptyDogs from './placeholders/empty-dogs.svg';
+import serviceMeetGreet from './meda/IMG_20200713_170127.jpg';
+import serviceWalk from './meda/IMG_4133.jpg';
+import serviceDayCare from './meda/IMG_3778.jpg';
+import serviceOvernight from './meda/1000002366.jpg';
+import serviceHomeVisit from './meda/IMG-20200911-WA0005.jpg';
+import serviceVet from './meda/IMG-20201019-WA0016.jpg';
+import emptyDogs from './meda/IMG_3634.jpg';
 import emptyInquiries from './placeholders/empty-inquiries.svg';
 
 // width/height su prirodne dimenzije (sprječavaju skakanje rasporeda); alt dolazi iz i18n (de.images[alt]).
