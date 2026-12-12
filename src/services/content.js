@@ -1,6 +1,7 @@
 import { htmlToBlocks, htmlToText } from '../utils/text';
 import { WP_CUSTOM_URL, WP_V2_URL } from './wordpress';
 import { wpRequest } from './api';
+import { FALLBACK_SERVICES, FALLBACK_UNITS } from './servicesFallback';
 
 /** Aktivne usluge, poredane po `sortOrder`. Javni endpoint, bez tokena. */
 export async function fetchServices() {
