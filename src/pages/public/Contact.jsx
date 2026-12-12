@@ -47,7 +47,7 @@ export default function Contact() {
               <textarea id="c-message" className="form-control" rows={6} required maxLength={2000} value={form.message} onChange={set('message')} />
             </div>
             {/* Honeypot: ljudi ga ne vide, botovi ga popunjavaju. */}
-            <div style={{ position: 'absolute', left: '-9999px' }} aria-hidden="true">
+            <div className="hp-field" aria-hidden="true">
               <input tabIndex={-1} autoComplete="off" value={form.website} onChange={set('website')} />
             </div>
             {['failed', 'limited', 'invalid'].includes(status) && (

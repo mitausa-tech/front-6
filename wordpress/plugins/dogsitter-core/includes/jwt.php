@@ -14,14 +14,32 @@ function dogsitter_email_verified( $user ) {
 }
 
 add_filter( 'jwt_auth_token_before_dispatch', function ( $data, $user ) {
-	$data['role']           = dogsitter_plan_role( $user );
-	$data['email_verified'] = dogsitter_email_verified( $user );
+	$data['user_display_name'] = dogsitter_plain( $user->display_name );
+	$data['role']              = dogsitter_plan_role( $user );
+	$data['email_verified']    = dogsitter_email_verified( $user );
 	return $data;
 }, 10, 2 );
 
 // Token vrijedi 7 dana, nakon toga se korisnik ponovno prijavljuje.
 add_filter( 'jwt_auth_expire', function ( $expire, $issued_at ) {
 	return $issued_at + 7 * DAY_IN_SECONDS;
+}, 10, 2 );
+
+/**
+ * Svaka promjena lozinke opoziva stare tokene, i kad se lozinka mijenja u samom WordPressu
+ * (profil u wp-adminu, „Passwort vergessen“ na wp-login.php, WP-CLI), a ne samo našim tokom za kupce.
+ */
+function dogsitter_revoke_tokens( $user_id ) {
+	update_user_meta( $user_id, 'ds_tokens_valid_after', time() );
+}
+add_action( 'wp_set_password', function ( $password, $user_id ) {
+	dogsitter_revoke_tokens( $user_id );
+}, 10, 2 );
+add_action( 'profile_update', function ( $user_id, $old_user_data ) {
+	$user = get_userdata( $user_id );
+	if ( $user && $old_user_data && $user->user_pass !== $old_user_data->user_pass ) {
+		dogsitter_revoke_tokens( $user_id );
+	}
 }, 10, 2 );
 
 /**

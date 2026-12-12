@@ -12,12 +12,11 @@ export default function Picture({ slot, className = '', eager = false, alt }) {
   const text = alt ?? (s.alt ? de.images[s.alt] : '');
   return (
     <img
-      className={`pic ${className}`.trim()}
+      className={`pic ratio-${s.ratio.replace(/\s*\/\s*/, '-')} ${className}`.trim()}
       src={s.src}
       width={s.width}
       height={s.height}
       alt={text}
-      style={{ aspectRatio: s.ratio }}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
     />

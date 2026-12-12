@@ -4,7 +4,7 @@ import { de } from '../../i18n/de-AT';
 import { register } from '../../services/customer';
 
 export default function Register() {
-  const [form, setForm] = useState({ name: '', email: '', password: '', website: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', website: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -15,7 +15,7 @@ export default function Register() {
     setError('');
     setBusy(true);
     try {
-      await register({ ...form, name: form.name.trim(), email: form.email.trim() });
+      await register({ ...form, name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() });
       setDone(true);
     } catch (err) {
       setError(err.message);
@@ -44,11 +44,16 @@ export default function Register() {
               <input id="r-email" type="email" className="form-control" autoComplete="email" required maxLength={200} value={form.email} onChange={set('email')} />
             </div>
             <div className="mb-3">
+              <label className="form-label" htmlFor="r-phone">{de.register.phone}</label>
+              <input id="r-phone" type="tel" className="form-control" autoComplete="tel" required maxLength={30} value={form.phone} onChange={set('phone')} aria-describedby="r-phone-hint" />
+              <div id="r-phone-hint" className="form-text">{de.register.phoneHint}</div>
+            </div>
+            <div className="mb-3">
               <label className="form-label" htmlFor="r-password">{de.register.password}</label>
               <input id="r-password" type="password" className="form-control" autoComplete="new-password" required minLength={8} maxLength={200} value={form.password} onChange={set('password')} />
             </div>
             {/* Honeypot (bots ga popunjavaju) */}
-            <div style={{ position: 'absolute', left: '-9999px' }} aria-hidden="true">
+            <div className="hp-field" aria-hidden="true">
               <input tabIndex={-1} autoComplete="off" value={form.website} onChange={set('website')} />
             </div>
             {error && (

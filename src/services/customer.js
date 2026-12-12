@@ -22,4 +22,5 @@ export const updateDog = (id, dog) => wpRequest(`${WP_CUSTOM_URL}/my/dogs/${id}`
 
 export const getInquiries = () => wpRequest(`${WP_CUSTOM_URL}/my/inquiries`);
 export const createInquiry = (data) => post('/my/inquiries', data, true);
-export const cancelInquiry = (id) => post(`/my/inquiries/${id}/cancel`, {}, true);
+/** `expectedFeeCents` je iznos koji je kupac vidio; ako je u međuvremenu viši, poslužitelj odbija (cancel_fee_changed). */
+export const cancelInquiry = (id, expectedFeeCents = 0) => post(`/my/inquiries/${id}/cancel`, { expectedFeeCents }, true);

@@ -13,6 +13,7 @@ dashboard za vlasnicu. **WordPress** (Docker, ACF, JWT, dodatak `dogsitter-core`
 | [docs/KORACI.md](docs/KORACI.md) | Zapis provedenih koraka po fazama i otvorene odluke |
 | [docs/OBJAVA.md](docs/OBJAVA.md) | A: kontrolna lista za produkciju. B: pitanja za odvjetnika i poreznog savjetnika |
 | [tests/README.md](tests/README.md) | Testovi i kako ih pokrenuti |
+| [docs/OTVORENO.md](docs/OTVORENO.md) | Što je otvoreno: pitanja, greške, nedostajuće funkcije |
 
 ## Pokretanje (Windows, PowerShell)
 

@@ -10,6 +10,33 @@ function dogsitter_error( $code, $message, $status ) {
 	return new WP_Error( $code, $message, array( 'status' => $status ) );
 }
 
+/**
+ * Tekst iz baze u običan tekst. WordPress sprema `&` kao `&amp;` u naslovima (kupci nemaju pravo `unfiltered_html`)
+ * i u imenima korisnika (uvijek). API i e-mailovi vraćaju običan tekst; React ga ionako escapea.
+ */
+function dogsitter_plain( $text ) {
+	return html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+}
+
+const DOGSITTER_MAX_MAILS_PER_DAY = 5; // PRAVILO: najviše e-mailova dnevno po računu i vrsti (potvrda adrese, nova lozinka)
+
+/** Ima li račun još slobodnih e-mailova danas? `$key` je meta ključ s vremenima slanja. */
+function dogsitter_mail_quota_left( $user_id, $key ) {
+	$recent = array_filter( (array) get_user_meta( $user_id, $key, true ), function ( $t ) {
+		return (int) $t > time() - DAY_IN_SECONDS;
+	} );
+	return count( $recent ) < DOGSITTER_MAX_MAILS_PER_DAY;
+}
+
+/** Bilježi slanje e-maila (i briše zapise starije od 24 sata). */
+function dogsitter_mail_quota_record( $user_id, $key ) {
+	$recent   = array_filter( (array) get_user_meta( $user_id, $key, true ), function ( $t ) {
+		return (int) $t > time() - DAY_IN_SECONDS;
+	} );
+	$recent[] = time();
+	update_user_meta( $user_id, $key, array_values( $recent ) );
+}
+
 /** Je li korisnik kupac (uloga `customer`)? Uloga se čita samo iz baze, nikad iz zahtjeva. */
 function dogsitter_is_customer( $user_id = 0 ) {
 	$user = $user_id ? get_userdata( $user_id ) : wp_get_current_user();
@@ -92,6 +119,76 @@ add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
 }, 10, 3 );
 
 /**
+ * Otkazan upit („storniert“) je konačan: ne može se potvrditi, ni izravno ni zaobilazno preko drugog statusa.
+ * 1) REST (dashboard): zahtjev se odbija s 409 prije ikakvog spremanja.
+ * 2) Ostali putovi (wp-admin, WP-CLI): promjena se odmah vraća na „storniert“.
+ */
+function dogsitter_status_slugs( $inquiry_id ) {
+	$slugs = wp_get_object_terms( $inquiry_id, 'inquiry_status', array( 'fields' => 'slugs' ) );
+	return is_wp_error( $slugs ) ? array() : $slugs;
+}
+
+/** Je li se status mijenja s otkazanog upita (ili se upravo vraća takva promjena)? */
+function dogsitter_is_status_change_blocked( $old_tt_ids ) {
+	if ( ! empty( $GLOBALS['dogsitter_restoring_status'] ) ) {
+		return true;
+	}
+	$cancelled = get_term_by( 'slug', 'storniert', 'inquiry_status' );
+	return $cancelled && in_array( (int) $cancelled->term_taxonomy_id, array_map( 'intval', (array) $old_tt_ids ), true );
+}
+
+add_filter( 'rest_pre_insert_inquiry', function ( $prepared, $request ) {
+	$id    = (int) ( $prepared->ID ?? 0 );
+	$terms = $request->get_param( 'inquiry_status' );
+	if ( ! $id || null === $terms || ! in_array( 'storniert', dogsitter_status_slugs( $id ), true ) ) {
+		return $prepared;
+	}
+	$cancelled = get_term_by( 'slug', 'storniert', 'inquiry_status' );
+	if ( $cancelled && array( (int) $cancelled->term_id ) === wp_parse_id_list( $terms ) ) {
+		return $prepared; // status ostaje isti (npr. mijenja se samo napomena)
+	}
+	return dogsitter_error( 'inquiry_cancelled', 'Diese Anfrage wurde storniert und kann nicht mehr geändert werden.', 409 );
+}, 10, 2 );
+
+/**
+ * PRAVILO (odlučeno 10.12.2026.): upit za uslugu koja traži upoznavanje ne može se potvrditi dok pas nema obavljeno upoznavanje
+ * i „Passt zu Meda“ = ja (npr. kad je kupac u međuvremenu izmijenio psa i upoznavanje je poništeno). Provodi se na REST-u (dashboard).
+ */
+add_filter( 'rest_pre_insert_inquiry', function ( $prepared, $request ) {
+	$id        = (int) ( $prepared->ID ?? 0 );
+	$terms     = $request->get_param( 'inquiry_status' );
+	$confirmed = get_term_by( 'slug', 'bestaetigt', 'inquiry_status' );
+	if ( ! $id || null === $terms || ! $confirmed || ! in_array( (int) $confirmed->term_id, wp_parse_id_list( $terms ), true ) ) {
+		return $prepared;
+	}
+	if ( in_array( 'bestaetigt', dogsitter_status_slugs( $id ), true ) ) {
+		return $prepared; // već potvrđen: mijenja se samo nešto drugo
+	}
+	$service_id = (int) get_field( 'service', $id );
+	$dog_id     = (int) get_field( 'dog', $id );
+	if ( get_field( 'requires_meet_and_greet', $service_id ) && ( ! get_field( 'meet_and_greet_done', $dog_id ) || 'yes' !== get_field( 'compatible_with_meda', $dog_id ) ) ) {
+		return dogsitter_error( 'meet_and_greet_required', 'Dieser Hund hat das Kennenlernen nicht (mehr) bestanden. Die Anfrage kann nicht bestätigt werden.', 409 );
+	}
+	return $prepared;
+}, 11, 2 );
+
+// Prioritet 5: prije slanja e-maila kupcu (mail.php, prioritet 10).
+add_action( 'set_object_terms', function ( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {
+	if ( 'inquiry_status' !== $taxonomy || 'inquiry' !== get_post_type( $object_id ) ) {
+		return;
+	}
+	$slugs = dogsitter_status_slugs( $object_id );
+	// Kod dodavanja (`$append`) WordPress ne šalje stare vrijednosti, pa se gleda što je sada na zapisu.
+	$cancelled = dogsitter_is_status_change_blocked( $old_tt_ids ) || ( $append && in_array( 'storniert', $slugs, true ) );
+	if ( ! $cancelled || array( 'storniert' ) === $slugs ) {
+		return; // nije otkazan ili nema što vraćati
+	}
+	$GLOBALS['dogsitter_restoring_status'] = true;
+	wp_set_object_terms( $object_id, 'storniert', 'inquiry_status' );
+	$GLOBALS['dogsitter_restoring_status'] = false;
+}, 5, 6 );
+
+/**
  * CORS: samo adresa frontenda (jezgra WordPressa inače odgovara bilo kojem `Origin`-u, uz credentials).
  * Zamjena za `rest_send_cors_headers`; zahtjevi s tuđih adresa ne dobivaju nikakva CORS zaglavlja.
  */
@@ -113,13 +210,27 @@ add_action( 'rest_api_init', function () {
 	} );
 }, 15 );
 
-// XML-RPC nije potreban (dodatna površina za napade na lozinke).
+// XML-RPC nije potreban (dodatna površina za napade na lozinke): xmlrpc.php ne odgovara ni na što, a „X-Pingback“ se ne šalje.
 add_filter( 'xmlrpc_enabled', '__return_false' );
+add_filter( 'wp_headers', function ( $headers ) {
+	unset( $headers['X-Pingback'] );
+	return $headers;
+} );
+if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) {
+	status_header( 403 );
+	header( 'Content-Type: text/plain; charset=utf-8' );
+	echo 'XML-RPC ist deaktiviert.';
+	exit;
+}
 
 /**
  * Brisanje korisnika briše i njegove pse i upite (inače bi ostali osobni podaci bez vlasnika; GDPR).
+ * Ako vlasnica u wp-adminu izričito odabere „sadržaj dodijeli drugome“ (`$reassign`), WordPress ga prebacuje na tog korisnika i ne diramo ga.
  */
-add_action( 'delete_user', function ( $user_id ) {
+add_action( 'delete_user', function ( $user_id, $reassign = null ) {
+	if ( null !== $reassign && 0 !== (int) $reassign ) {
+		return;
+	}
 	$ids = get_posts( array(
 		'post_type'   => array( 'dog', 'inquiry' ),
 		'post_status' => 'any',
@@ -130,7 +241,7 @@ add_action( 'delete_user', function ( $user_id ) {
 	foreach ( $ids as $id ) {
 		wp_delete_post( $id, true );
 	}
-} );
+}, 10, 2 );
 
 /**
  * wp-login.php (javno na WordPress adresi) ne smije otkrivati postoji li račun:

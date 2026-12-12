@@ -172,6 +172,7 @@ at.siladi.dogsitter/
 │   ├── index.jsx              ← ulazna točka: montira React u #root
 │   ├── App.jsx                ← popis ruta (adresa → stranica)
 │   ├── components/
+│   │   ├── Blocks.jsx         ← tekst iz WordPressa (odlomci, naslovi, popisi) bez `dangerouslySetInnerHTML`
 │   │   ├── Layout.jsx         ← okvir svake stranice: Header, SubNav, <main>, Footer
 │   │   ├── Picture.jsx        ← prikaz slike prema „slotu“
 │   │   └── ProtectedRoute.jsx ← čuvar ruta za prijavljene/uloge
@@ -189,8 +190,11 @@ at.siladi.dogsitter/
 │   │   ├── customer.js        ← funkcije za kupca: registracija, psi, upiti
 │   │   └── owner.js           ← funkcije za vlasnicu: svi upiti, kupci, usluge, slobodni dani
 │   ├── utils/
-│   │   ├── format.js          ← cijene i datumi u de-AT obliku
-│   │   └── text.js            ← HTML → običan tekst, tekst → odlomci
+│   │   ├── format.js          ← cijene i datumi u de-AT obliku (unos „1.800,00“, datumi iz wp-admina)
+│   │   ├── estimate.js        ← procjena cijene u obrascu za upit
+│   │   ├── appointments.js    ← nadolazeći potvrđeni termini, poredani po početku
+│   │   ├── dog.js             ← dob psa, tekst o cijepljenju i upoznavanju
+│   │   └── text.js            ← HTML → običan tekst i blokovi (odlomak, naslov, popis)
 │   ├── pages/
 │   │   ├── public/            ← Home, Services, Contact, LegalPage
 │   │   ├── account/           ← Register, SignIn, ForgotPassword, ResetPassword, VerifyEmail,
@@ -220,7 +224,7 @@ at.siladi.dogsitter/
 │   │   └── sync-acf.php          ← isto što i ACF → Sync, iz naredbenog retka
 │   └── seed/seed.php             ← početni podaci (usluge, stranice…)
 │
-└── tests/                     ← ručno pokretani testovi (vidi poglavlje 14)
+└── tests/                     ← testovi (vidi poglavlje 14); tests/lib/browser.mjs je zajednički dio browser testova
 ```
 
 Mape koje **nastaju** i **nisu** u gitu: `node_modules/` (preuzeti paketi), `build/` (rezultat `npm run build`), `.env` (tvoje tajne).
@@ -508,9 +512,9 @@ Kontakt obrazac je iznimka: `Contact.jsx` izravno zove `fetch('/api/contact')` j
 | Ruta | Datoteka | Što radi |
 | ---- | -------- | -------- |
 | `/dashboard` | [`dashboard/Overview.jsx`](../src/pages/dashboard/Overview.jsx) | Dvije brojke: novi (`neu`) i potvrđeni (`bestaetigt`) upiti. |
-| `/dashboard/anfragen` | [`dashboard/Inquiries.jsx`](../src/pages/dashboard/Inquiries.jsx) | Filtar-gumbi po statusu; potvrdi / odbij / označi kao obavljen. Koristi „version bump“ (poglavlje 7). |
+| `/dashboard/anfragen` | [`dashboard/Inquiries.jsx`](../src/pages/dashboard/Inquiries.jsx) | Filtar-gumbi po statusu; potvrdi / odbij / označi kao obavljen / otkaži (vlasnica smije otkazati i termin koji je počeo). „Bestätigen“ je isključen za psa bez upoznavanja; uz kupca su telefon i, pri kasnom otkazivanju, naknada. Koristi „version bump“ (poglavlje 7). |
 | `/dashboard/kalender` | [`dashboard/Calendar.jsx`](../src/pages/dashboard/Calendar.jsx) | FullCalendar: potvrđeni upiti + slobodni dani kao sive pozadine. Krajnji datumi su *isključivi*, pa se koristi `nextDay()`. Lazy-loaded. |
-| `/dashboard/kunden` | [`dashboard/Customers.jsx`](../src/pages/dashboard/Customers.jsx) | Kupci i njihovi psi; `DogRow` postavlja `meetAndGreetDone`, `compatibleWithMeda`, `ownerNotes`. |
+| `/dashboard/kunden` | [`dashboard/Customers.jsx`](../src/pages/dashboard/Customers.jsx) | Kupci (telefon: samo vlasnica ga mijenja) i njihovi psi; `DogRow` postavlja `meetAndGreetDone`, `compatibleWithMeda`, `ownerNotes`. |
 | `/dashboard/leistungen` | [`dashboard/ServicesAdmin.jsx`](../src/pages/dashboard/ServicesAdmin.jsx) | Uređivanje usluga. Cijena se tipka u eurima sa zarezom, pa u cente s `Math.round`. |
 | `/dashboard/freie-tage` | [`dashboard/DaysOff.jsx`](../src/pages/dashboard/DaysOff.jsx) | Dodavanje/brisanje slobodnih dana. |
 
@@ -750,7 +754,7 @@ Dodaci koje treba **ručno** instalirati u wp-adminu: **ACF** (≥ 6.1) i **JWT 
 | ----- | ----- |
 | Leistung – Details | `service_key`, `price_cents`, `unit_note`, `requires_meet_and_greet`, `sort_order`, `is_active` |
 | Hund – Details | `birth_year`, `breed`, `sex`, `neutered`, `vaccinated_until`, `health_notes`, `behavior_notes`, `photo`; **samo vlasnica:** `meet_and_greet_done`, `compatible_with_meda` (`pending`/`yes`/`no`), `owner_notes` |
-| Anfrage – Details | `dog`, `service`, `start_at`, `end_at`, `message`, `price_cents_snapshot`, `owner_note` |
+| Anfrage – Details | `dog`, `service`, `start_at`, `end_at`, `message`, `price_cents_snapshot`, `cancellation_fee_cents` (samo vlasnica), `owner_note` |
 | Freier Tag | `date_from`, `date_to`, `note` |
 | Startseite | `meda_birth_year` (dodijeljeno stranicama) |
 
@@ -763,27 +767,27 @@ Dodaci koje treba **ručno** instalirati u wp-adminu: **ACF** (≥ 6.1) i **JWT 
 | Datoteka | Što radi |
 | -------- | -------- |
 | [`dogsitter-core.php`](../wordpress/plugins/dogsitter-core/dogsitter-core.php) | Ulaz; učitava ostale datoteke; ACF putanje; prisiljava `private` status. |
-| [`includes/security.php`](../wordpress/plugins/dogsitter-core/includes/security.php) | Uloga `customer`; zabrana wp-admina za kupce; pravila pristupa REST-u (`rest_pre_dispatch`); CORS samo prema adresi frontenda; XML-RPC isključen; kaskadno brisanje (brisanjem kupca nestaju psi/upiti); opće (ne-otkrivajuće) poruke prijave. |
+| [`includes/security.php`](../wordpress/plugins/dogsitter-core/includes/security.php) | Uloga `customer`; zabrana wp-admina za kupce; pravila pristupa REST-u (`rest_pre_dispatch`); CORS samo prema adresi frontenda; kaskadno brisanje (brisanjem kupca nestaju psi/upiti, osim kad se u wp-adminu odabere „dodijeli sadržaj drugome“); XML-RPC potpuno isključen (`403`); ograničenja slanja (e-mailovi i upiti po 24 h); otkazan upit je konačan (`409 inquiry_cancelled`); upit za uslugu koja traži upoznavanje ne može se potvrditi za psa bez upoznavanja (`409 meet_and_greet_required`); opće (ne-otkrivajuće) poruke prijave. |
 | [`includes/jwt.php`](../wordpress/plugins/dogsitter-core/includes/jwt.php) | U odgovor prijave dodaje `role` i `email_verified`; token vrijedi 7 dana; opoziv tokena preko `ds_tokens_valid_after`; neuspjela prijava → `403 invalid_credentials`. |
-| [`includes/mail.php`](../wordpress/plugins/dogsitter-core/includes/mail.php) | E-mailovi: potvrda adrese, nova lozinka, novi upit (vlasnici), promjena statusa (kupcu). **U lokalnom okruženju se e-mail NE šalje**, nego se upisuje u PHP log kontejnera. |
-| [`includes/auth.php`](../wordpress/plugins/dogsitter-core/includes/auth.php) | `register`, `verify-email`, `resend-verification`, `me`; token potvrde vrijedi 48 h. |
+| [`includes/mail.php`](../wordpress/plugins/dogsitter-core/includes/mail.php) | E-mailovi: potvrda adrese, nova lozinka, novi upit i otkazivanje (vlasnici), promjena statusa (kupcu); pri kasnom otkazivanju e-mail vlasnici navodi Stornogebühr. **U lokalnom okruženju se e-mail NE šalje**, nego se upisuje u PHP log kontejnera. |
+| [`includes/auth.php`](../wordpress/plugins/dogsitter-core/includes/auth.php) | `register` (ime, e-mail, **obavezan telefon**: `invalid_phone`), `verify-email`, `resend-verification`, `me`; token potvrde vrijedi 48 h. Polje `phone` na `/wp/v2/users` vidi i mijenja samo vlasnica. |
 | [`includes/password.php`](../wordpress/plugins/dogsitter-core/includes/password.php) | `forgot-password`, `reset-password`; token vrijedi 1 h. |
-| [`includes/customer-api.php`](../wordpress/plugins/dogsitter-core/includes/customer-api.php) | Psi, upiti, otkazivanje, dostupnost. Ograničenja: 10 pasa, 10 otvorenih upita, raspon do 60 dana, tekst do 2000 znakova. |
+| [`includes/customer-api.php`](../wordpress/plugins/dogsitter-core/includes/customer-api.php) | Psi, upiti, otkazivanje (do 24 h prije početka besplatno, kasnije naknada 50 % procjene; počeo termin: samo vlasnica), dostupnost. Ograničenja: 10 pasa, 10 otvorenih upita, raspon do 60 dana, tekst do 2000 znakova. |
 
 ### 10.5 Endpointi (namespace `dogsitter/v1`, osnova `/wp-json/dogsitter/v1`)
 
 | Metoda i putanja | Tko | Što radi |
 | ---------------- | --- | -------- |
-| `POST /register` | javno | Stvara kupca. Honeypot `website`. Isti odgovor i ako e-mail već postoji. |
+| `POST /register` | javno | Stvara kupca (ime, e-mail, telefon, lozinka). Honeypot `website`. Isti odgovor i ako e-mail već postoji. |
 | `POST /verify-email` | javno (token) | Potvrđuje e-mail. |
 | `POST /resend-verification` | prijavljen | Ponovno šalje potvrdu; pauza 60 s (429). |
 | `GET /me` | prijavljen | `id, display_name, email, role, email_verified`. |
 | `POST /forgot-password` | javno | Uvijek ista poruka; samo za kupce; tiha pauza 60 s. |
 | `POST /reset-password` | javno (token) | Nova lozinka; opoziva stare JWT-ove. |
 | `GET /my/dogs`, `POST /my/dogs` | kupac | Moji psi / dodaj psa. |
-| `PUT /my/dogs/{id}` | kupac | Izmijeni svog psa (polja koja su samo za vlasnicu se **ignoriraju**). |
+| `PUT /my/dogs/{id}` | kupac | Izmijeni svog psa (polja koja su samo za vlasnicu se **ignoriraju**). Svaka stvarna izmjena poništava upoznavanje. |
 | `GET /my/inquiries`, `POST /my/inquiries` | kupac | Moji upiti / novi upit. |
-| `POST /my/inquiries/{id}/cancel` | kupac | Otkaži svoj upit. |
+| `POST /my/inquiries/{id}/cancel` | kupac | Otkaži svoj upit; vlasnica dobiva e-mail, a otkazan upit više se ne može potvrditi. Potvrđeni termin za manje od 24 h: naknada 50 % (`cancellation_fee_cents`); tijelo nosi `expected_fee_cents` (iznos koji je kupac vidio), a viši stvarni iznos daje `409 cancel_fee_changed`. Već počeo: `409 appointment_past`. |
 | `GET /availability?from&to` | javno | Samo datumi (slobodni dani i zauzeti), bez osobnih podataka. |
 
 Vlasnica koristi **standardne** `/wp/v2/...` endpointe s admin tokenom.
@@ -863,6 +867,8 @@ KUPAC                          FRONTEND                         BACKEND         
   │                             ─────────────────────────▶ POST /my/inquiries → prolazi
 ```
 
+**Izmjena psa:** upoznavanje vrijedi samo za podatke koje je vlasnica vidjela. Čim kupac promijeni bilo koji podatak psa, `dogsitter_save_dog` postavlja `meet_and_greet_done = false` i vraća `compatible_with_meda = yes` na `pending` (ocjena `no` ostaje).
+
 **Dva sloja istog pravila:**
 
 1. **Frontend (UX):** u [`NewInquiry.jsx`](../src/pages/account/NewInquiry.jsx)
@@ -873,7 +879,7 @@ KUPAC                          FRONTEND                         BACKEND         
    const services = data.services.filter((s) => !s.requiresMeetAndGreet || mayBookAll);
    ```
 
-2. **Backend (stvarno pravilo):** u [`customer-api.php`](../wordpress/plugins/dogsitter-core/includes/customer-api.php), funkcija `dogsitter_create_inquiry`: ako usluga nije `MEET_AND_GREET`, a pas nema `meet_and_greet_done` ili `compatible_with_meda` nije `yes` → `409 meet_and_greet_required`.
+2. **Backend (stvarno pravilo):** u [`customer-api.php`](../wordpress/plugins/dogsitter-core/includes/customer-api.php), funkcija `dogsitter_create_inquiry`: ako usluga nije `MEET_AND_GREET`, a pas nema `meet_and_greet_done` ili `compatible_with_meda` nije `yes` → `409 meet_and_greet_required`. Isto pravilo vrijedi kad vlasnica potvrđuje upit (REST, [`security.php`](../wordpress/plugins/dogsitter-core/includes/security.php)), npr. nakon što je kupac izmijenio psa i upoznavanje je poništeno.
 
 **Redoslijed provjera pri stvaranju upita** (prva koja ne prođe vraća grešku): `email_not_verified` (403) → `invalid_dog` (400) → `invalid_service` (400) → `meet_and_greet_required` (409) → `invalid_dates` / `dates_in_past` / `range_too_long` (400) → `day_off` (409) → `text_too_long` → `too_many_open_inquiries` (409). Ako sve prođe: upit se sprema kao `private`, status `neu`, uz `price_cents_snapshot`.
 
@@ -949,6 +955,7 @@ Detalji i točne naredbe: [`tests/README.md`](../tests/README.md). Testovi koris
 | ------- | -------------- | ---------- |
 | `test-api.ps1` | registracija, potvrda e-maila, JWT, pravila upita, zaštita REST-a, e-mailovi | `powershell -File tests\test-api.ps1` |
 | `test-reset-password.ps1` | zaboravljena lozinka, opoziv starih JWT-ova | `powershell -File tests\test-reset-password.ps1` |
+| `test-utils.mjs` | čiste funkcije (cijene, datumi, procjena, tekst) | `npm run test:unit` |
 | `test-contact-server.mjs` | `server.js` uz lažni Resend (port 3011/4010) | `npm run build`, zatim `node tests/test-contact-server.mjs` |
 | `browser-public.mjs`, `browser-auth.mjs` | javne stranice; zaštićene rute i prijava | pokrenuti `npm run web`, zatim `node tests/browser-public.mjs` |
 | `browser-account.mjs`, `browser-dashboard.mjs` | cijeli tok kupca i vlasnice | isto, uz Docker i seed |

@@ -14,7 +14,7 @@ export default function ProtectedRoute({ role, children }) {
     return <p className="container py-5">{de.common.loading}</p>;
   }
   if (!isLoggedIn) {
-    return <Navigate to="/anmelden" replace state={{ from: location.pathname }} />;
+    return <Navigate to="/anmelden" replace state={{ from: location.pathname + location.search }} />;
   }
   if (role && userRole !== role) {
     return <Navigate to="/" replace />;

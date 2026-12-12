@@ -50,7 +50,7 @@
 
 Usluge se spremaju u bazu podataka, a ne izravno u kod. Tako vlasnik kasnije može sam dodati novu uslugu („usw.“) ili promijeniti cijenu bez programiranja.
 
-**Kako su određene cijene** (istraživanje tržišta 30.11.2026, vidi [izvore](#15-izvori)): cijene su u srednjem dijelu raspona za privatne čuvare pasa u Austriji, ispod cijena hotela za pse (Hundepension).
+**Kako su određene cijene** (istraživanje tržišta 30.11.2026, vidi [izvore](#izvori-za-ovo-poglavlje)): cijene su u srednjem dijelu raspona za privatne čuvare pasa u Austriji, ispod cijena hotela za pse (Hundepension).
 
 | Usluga                    | Što smo pronašli na tržištu (AT, 2025./2026.)                                                                     | Naša cijena |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------- |
@@ -100,7 +100,7 @@ Cijene se **prikazuju na stranici**, a **plaća se osobno** (gotovinom ili banko
 | Baza podataka     | MariaDB (MySQL)                                                                                | Standardna baza za WordPress.                                                            |
 | Lokalni razvoj    | Docker Compose (WordPress + MariaDB); alternativa za početnike: LocalWP                        | Isto okruženje kod svih, jednostavno brisanje i ponovno pokretanje.                      |
 
-> ⏳ **Još razjasniti:** Create React App službeno je zastario (veljača 2025.). Za sada ostaje jer ga koristi tečaj; kasnije je moguć prelazak na **Vite** (i po želji **TypeScript**). Kod pisati tako da se prelazak može obaviti bez velikih izmjena (npr. sve varijable okruženja čitati na jednom mjestu, u `src/services/wordpress.js`).
+> ✅ Create React App je zamijenjen **Viteom** (provedeno); **TypeScript se ne koristi** (odlučeno 10.12.2026.). Varijable okruženja čitaju se na jednom mjestu, u `src/services/wordpress.js`.
 
 ### 2.2 Što preuzimamo iz front-6
 
@@ -133,7 +133,7 @@ Cijene se **prikazuju na stranici**, a **plaća se osobno** (gotovinom ili banko
 | **Advanced Custom Fields (ACF)**, ≥ 6.1   | Vlastite vrste sadržaja (CPT), taksonomije i polja. Od verzije 6.1 to može i besplatna verzija.      |
 | **JWT Authentication for WP REST API**   | Prijava: e-mail + lozinka → token (JWT). Namespace `jwt-auth/v1`, isto kao u front-6.                |
 | **`dogsitter-core`** (naš dodatak)       | Ono što WordPress i ACF ne znaju sami: uloga `customer`, potvrda e-maila, pravilo upoznavanja, „moji“ psi i upiti. |
-| SMTP dodatak (npr. WP Mail SMTP)         | Da e-mailovi iz WordPressa (potvrda adrese, obavijesti) stvarno stižu, a ne u spam.                  |
+| *(bez SMTP dodatka)*                     | ✅ Odlučeno 10.12.2026.: za sada e-mailove šalje WordPress preko `wp_mail()` i sendmaila poslužitelja. SMTP dodatak tek ako poruke ne stižu ili završavaju u spamu. |
 
 #### Uloge
 
@@ -203,7 +203,7 @@ Naziv usluge = naslov zapisa, opis = sadržaj zapisa, jedinica = taksonomija `pr
 | `health_notes`         | Textarea    | kupac          | alergije, lijekovi                               |
 | `behavior_notes`       | Textarea    | kupac          | npr. strah od bicikala                           |
 | `photo`                | Image       | kupac          |                                                  |
-| `meet_and_greet_done`  | True/False  | **samo owner** | Postavlja se nakon upoznavanja.                  |
+| `meet_and_greet_done`  | True/False  | **samo owner** | Postavlja se nakon upoznavanja; poništava ga svaka izmjena podataka koju napravi kupac (pogl. 5.1). |
 | `compatible_with_meda` | Select      | **samo owner** | `pending` / `yes` / `no`                         |
 | `owner_notes`          | Textarea    | **samo owner** | Kupac ih ne vidi.                                |
 
@@ -219,6 +219,7 @@ Naziv usluge = naslov zapisa, opis = sadržaj zapisa, jedinica = taksonomija `pr
 | `end_at`             | Date Time Picker    | za `OVERNIGHT` i `DAY_CARE` može obuhvatiti više dana             |
 | `message`            | Textarea            | poruka kupca                                                      |
 | `price_cents_snapshot` | Number            | Cijena u trenutku upita (sprema backend). Kasnija promjena cijene ne mijenja stare upite. |
+| `cancellation_fee_cents` | Number          | samo owner; backend ga postavlja pri kasnom otkazivanju (50 %), vlasnica ga može izmijeniti (npr. oprostiti). |
 | `owner_note`         | Textarea            | samo owner                                                        |
 
 Autor zapisa (`post_author`) = kupac koji je poslao upit.
@@ -291,11 +292,14 @@ Owner ne treba posebne endpointe: s admin tokenom koristi `/wp/v2/inquiry`, `/wp
 
 **Ostalo u dodatku:**
 
-- e-mail vlasniku kad stigne novi upit; e-mail kupcu kad vlasnik promijeni status (de-AT);
+- e-mail vlasniku kad stigne novi upit ili ga kupac otkaže; e-mail kupcu kad vlasnik promijeni status (de-AT);
 - uloga `customer` ne smije u wp-admin i ne vidi admin traku;
 - `/wp/v2/users` dostupan samo administratoru (inače bi popis korisnika bio javan);
 - putanja za ACF Local JSON (vidi gore);
-- dodavanje `role` i `email_verified` u odgovor JWT prijave.
+- dodavanje `role` i `email_verified` u odgovor JWT prijave;
+- običan tekst: WordPress sprema `&` kao `&amp;` (naslov psa koji unese kupac, ime korisnika), pa API (`/my/dogs`, `/me`, JWT) i e-mailovi taj zapis pretvaraju natrag u `&` (`dogsitter_plain()`); naslove iz `/wp/v2/...` pretvara frontend (`htmlToText`);
+- vremenska zona stranice je `Europe/Vienna` dok vlasnica u wp-adminu ne odabere drugu (WordPress je zadano postavlja na UTC; odabrani grad ili „UTC“ se poštuje, a ručni pomak „UTC+0“ izgleda kao zadano stanje pa postaje `Europe/Vienna`); termini se unose kao zidno vrijeme u Austriji, a „početak mora biti u budućnosti“ uspoređuje se s trenutnim vremenom stranice;
+- neobavezna polja psa (godina rođenja, cijepljenje, veličina) briše prazna vrijednost u zahtjevu; polje koje nije poslano ostaje kako jest.
 
 ### 2.4 Frontend: React
 
@@ -353,18 +357,22 @@ dog-sitter/
 ├── eslint.config.js
 ├── tests/                    # vidi tests/README.md
 ├── src/
-│   ├── components/           # Header, Footer, ProtectedRoute, WpImage, ...
+│   ├── components/           # Layout (zaglavlje i podnožje), ProtectedRoute, Picture, Blocks (tekst iz WordPressa), ...
 │   ├── context/AuthContext.jsx
+│   ├── hooks/useAsync.js
 │   ├── i18n/de-AT.js         # svi tekstovi sučelja
 │   ├── pages/
 │   │   ├── public/           # Home, Services, Contact, LegalPage
-│   │   ├── account/          # SignIn, SignUp, VerifyEmail, MyDogs, MyInquiries, NewInquiry
-│   │   └── dashboard/        # Overview, Inquiries, Calendar, Customers, Services, DaysOff
+│   │   ├── account/          # Account, SignIn, Register, VerifyEmail, ForgotPassword, ResetPassword, Dogs, Inquiries, NewInquiry
+│   │   └── dashboard/        # Overview, Inquiries, Calendar, Customers, ServicesAdmin, DaysOff
 │   ├── services/
 │   │   ├── wordpress.js      # URL-ovi API-ja
 │   │   ├── api.js            # wpRequest() s tokenom
-│   │   └── mappers.js        # snake_case (WP) ↔ camelCase (React)
-│   ├── utils/format.js       # cijene i datumi (de-AT)
+│   │   ├── mappers.js        # snake_case (WP) ↔ camelCase (React)
+│   │   ├── content.js        # javni sadržaj (usluge, stranice, dostupnost)
+│   │   ├── customer.js       # /dogsitter/v1/my/... (kupac)
+│   │   └── owner.js          # /wp/v2/... s tokenom vlasnice
+│   ├── utils/                # format (cijene i datumi, de-AT), estimate (procjena cijene), appointments, dog, text
 │   ├── App.jsx
 │   └── index.jsx
 ├── docker-compose.yml
@@ -448,13 +456,10 @@ volumes:
 
 ### 2.7 Otvorena pitanja (dev stack)
 
-> ⏳ **Još razjasniti:**
+> ✅ **Odlučeno:** Vite umjesto Create React App (provedeno); kalendar je FullCalendar v6 (2.12.2026.); „Passwort vergessen“ ima vlastiti endpoint (2.12.2026.);
+> prijava preko Googlea za sada **ne**, zbog dodatnog posla oko zaštite podataka.
 >
-> - Prelazak s Create React App na Vite (i po želji TypeScript): kada?
-> - Kalendar: biblioteka (FullCalendar) ili vlastita komponenta?
-> - Hosting za WordPress i Node.js.
-> - „Passwort vergessen“: koristiti WordPressov tok za reset ili vlastiti endpoint? (U front-6 je link prazan.)
-> - Prijava preko Googlea (gumb postoji u front-6, ali ne radi): za sada **ne**, zbog dodatnog posla oko zaštite podataka.
+> ✅ TypeScript: **ne** (odlučeno 10.12.2026.). Objavu (go-live) provodi vlasnik projekta ručno ([`OBJAVA.md`](OBJAVA.md)); hosting još nije odabran.
 
 ### Izvori za ovo poglavlje
 
@@ -474,12 +479,19 @@ volumes:
 
 ### 5.1 Redoslijed za kupca
 
-1. Registracija (ime, e-mail, lozinka ≥ 8 znakova) → e-mail s linkom za potvrdu (vrijedi 48 h, jednokratan).
+1. Registracija (ime, e-mail, **telefon**, lozinka ≥ 8 znakova) → e-mail s linkom za potvrdu (vrijedi 48 h, jednokratan). Telefon vidi i mijenja samo vlasnica (poziva kupca kad treba pojedinosti).
 2. Prijava, unos psa (`/konto/hunde`).
 3. Upit za **Kennenlernen** (`MEET_AND_GREET`, besplatan). Samo on je ponuđen dok pas nije prošao upoznavanje.
 4. Vlasnica potvrdi upit i nakon sastanka na `/dashboard/kunden` označi psa: **„Kennenlernen erledigt“** i **„Passt zu Meda“ = ja** (ili „nein“).
 5. Tek tada su ostale usluge dostupne za tog psa; kupac šalje upit (`/konto/anfrage-neu`).
 6. Vlasnica potvrdi ili odbije upit; potvrđeni se vide u kalendaru.
+
+✅ **Odlučeno (8.12.2026.): svaka izmjena psa poništava upoznavanje.** Kad kupac spremi psa i bilo koji njegov podatak se stvarno promijeni
+(ime, pasmina, godina rođenja, spol, kastracija, veličina, cijepljenje, zdravstvene napomene ili napomene o ponašanju), `meet_and_greet_done`
+postaje `false`, a `compatible_with_meda = yes` vraća se na `pending`. Ocjena `no` ostaje. Spremanje bez promjene i odbijen zahtjev ne mijenjaju ništa;
+izmjene koje vlasnica radi u dashboardu ili wp-adminu ne poništavaju upoznavanje. Obrazac psa na to upozorava kupca.
+✅ **Odlučeno (10.12.2026.): sve se izmjene računaju** (i produljeno cijepljenje), a vlasnica o poništenju **nije obaviještena e-mailom** (vidi se samo u dashboardu).
+✅ **Odlučeno (10.12.2026.): upit za uslugu koja traži upoznavanje ne može se potvrditi dok pas nema „Kennenlernen erledigt“ i „Passt zu Meda“ = ja** (`409 meet_and_greet_required`, REST). U dashboardu je „Bestätigen“ tada isključen uz objašnjenje; već potvrđeni termin se ne otkazuje sam, nego se označava upozorenjem, a vlasnica ga može otkazati.
 
 ### 5.2 Provjere pri slanju upita (`POST /dogsitter/v1/my/inquiries`), ovim redom
 
@@ -493,13 +505,23 @@ volumes:
 | 6 | zapis se sprema kao `private`, status `neu`, s `price_cents_snapshot` (cijena u trenutku slanja) | |
 
 ★ Dodatna ograničenja: najviše **10 pasa** po kupcu (`too_many_dogs`), najviše **10 otvorenih (`neu`) upita** (`too_many_open_inquiries`), tekstovi ≤ **2000** znakova.
+★ Telefon pri registraciji je obavezan: 6 do 15 znamenki, uz razmak i znakove `+ ( ) / -` (`invalid_phone`); poslije ga mijenja samo vlasnica.
+★ Ime pri registraciji: najviše 80 znakova; dopuštena su slova, brojke, razmak i znakovi `. , ' ’ & ( ) -`; poveznice nisu dopuštene. Dnevna ograničenja (24 h, po računu): najviše **5** e-mailova s poveznicom za potvrdu i **5** za reset lozinke
+(`too_many_mails`, `429`), najviše **20** poslanih upita (`too_many_inquiries`, `429`).
 ★ `end_at` nije obavezan (jednodnevni upit); tada je kraj jednak početku.
-Sučelje dodatno **skriva** usluge koje pas još ne smije birati (UX); pravilo provodi backend.
+Sučelje dodatno **skriva** usluge koje pas još ne smije birati (UX); pravilo provodi backend. U obrascu za upit kupac još vidi **procjenu cijene** (`utils/estimate.js`; nije obvezujuća)
+i upozorenje za dan na koji vlasnica ne radi (slanje je tada onemogućeno) ili na kojem već ima potvrđen termin (samo upozorenje; ✅ odlučeno 10.12.2026.: dvostruka rezervacija se ne zabranjuje, odlučuje vlasnica). Podaci dolaze iz javnog `/availability`.
 
 ### 5.3 Statusi upita
 
 `neu` → vlasnica: **`bestaetigt`** ili **`abgelehnt`**; `bestaetigt` → vlasnica: **`erledigt`**.
 ★ Kupac može **stornirati** (`storniert`) samo upit koji je `neu` ili `bestaetigt`; svaki drugi status daje `409 not_cancellable`.
+✅ **Odlučeno (10.12.2026.): rok za otkazivanje je 24 sata.** Potvrđeni termin kupac otkazuje besplatno najkasnije 24 sata prije početka. Otkaže li ga kasnije (a prije početka), backend zapisuje **naknadu od 50 %** procijenjene cijene (isti obračun kao procjena u obrascu: sati, dani, noći; bez puta; polje `cancellation_fee_cents`, vlasnica je može izmijeniti), a vlasnica to vidi u e-mailu i na kartici upita. Sučelje prije otkazivanja prikazuje iznos, a zahtjev nosi iznos koji je kupac vidio (`expected_fee_cents`): ako je u međuvremenu viši, poslužitelj odbija (`409 cancel_fee_changed`) i traži novu potvrdu. Otvoreni (`neu`) upit uvijek je besplatan.
+✅ **Odlučeno (9.12.2026., potvrđeno 10.12.2026.): potvrđeni termin koji je već počeo kupac ne može otkazati** (`409 appointment_past`); iznimku može napraviti samo vlasnica (dashboard: „Stornieren“, bez naknade). Otvoreni (`neu`) upit može se otkazati i nakon početka.
+Naknada se ne naplaćuje u aplikaciji (plaća se osobno); mora biti navedena u AGB ([`OBJAVA.md`](OBJAVA.md), dio B).
+✅ **Odlučeno (8.12.2026.): otkazan upit ne može se potvrditi.** `storniert` je zato konačan status (inače bi se potvrda mogla dobiti zaobilazno,
+preko drugog statusa): REST odbija svaku promjenu s `409 inquiry_cancelled`, a postavljanje ili dodavanje statusa mimo REST-a (wp-admin, `wp post term set/add`)
+odmah se vraća na `storniert`, bez e-maila kupcu. Namjerno uklanjanje statusa naredbom (`wp post term remove`) nije pokriveno. Ostali prijelazi statusa ne provjeravaju se na poslužitelju.
 Kalendar prikazuje samo `bestaetigt`. Slobodni dani prikazuju se kao pozadina i blokiraju nove upite.
 
 ### 5.4 E-mailovi
@@ -509,15 +531,17 @@ Kalendar prikazuje samo `bestaetigt`. Slobodni dani prikazuju se kao pozadina i 
 | registracija / „Link erneut senden“ | kupac | Bitte bestätigen Sie Ihre E-Mail-Adresse |
 | novi upit | vlasnica (`admin_email`) | Neue Anfrage |
 | vlasnica promijeni status | kupac | Ihre Anfrage: <status> |
-| kupac sam otkaže | nitko (★) | |
+| kupac sam otkaže (odlučeno 8.12.2026.) | vlasnica (`admin_email`) | Anfrage storniert (s napomenom je li termin već bio potvrđen i, ako je otkazan prekasno, iznosom Stornogebühr) |
 | „Passwort vergessen“ | kupac (samo uloga `customer`) | Neues Passwort festlegen (link vrijedi 1 h, ★ najviše 1 e-mail u minuti po računu) |
 | kontakt obrazac | vlasnica (preko Resenda) | Neue Nachricht über das Kontaktformular von … |
 
 ### 5.5 Privatnost
 
-Kupac vidi samo svoje pse i upite (tuđi zapis daje `404`). Polja „samo vlasnica“ (`meet_and_greet_done`, `compatible_with_meda`, `owner_notes`, `owner_note`)
+Kupac vidi samo svoje pse i upite (tuđi zapis daje `404`). Kupac **ne može mijenjati profil** (ime, e-mail, telefon, lozinka se mijenja samo preko „Passwort vergessen“); smije samo unositi i mijenjati svoje pse (brisanje psa nije predviđeno). Telefon vidi i mijenja samo vlasnica (`/wp/v2/users`, polje `phone`). Polja „samo vlasnica“ (`meet_and_greet_done`, `compatible_with_meda`, `owner_notes`, `owner_note`)
 kupac ne može mijenjati niti čitati u napomenama. Javni `/availability` vraća samo datume (slobodni dani i zauzeti dani), bez imena i ID-jeva.
-Brisanje korisnika briše i njegove pse i upite ★ (vidi [`OBJAVA.md`](OBJAVA.md) (dio B), rok čuvanja).
+Brisanje korisnika briše i njegove pse i upite ★ (vidi [`OBJAVA.md`](OBJAVA.md) (dio B), rok čuvanja), osim kad se u wp-adminu odabere „sadržaj dodijeli drugome“: tada ostaju i prelaze na odabranog korisnika.
+Svaka promjena lozinke (u WordPressu ili „Passwort vergessen“) poništava sve ranije izdane prijave (JWT).
+XML-RPC je potpuno isključen (`403`, bez zaglavlja X-Pingback).
 
 ## 6. Vizualni dizajn („toplo i prirodno“)
 

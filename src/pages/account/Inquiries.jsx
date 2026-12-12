@@ -5,23 +5,26 @@ import { useAsync } from '../../hooks/useAsync';
 import { de } from '../../i18n/de-AT';
 import { cancelInquiry, getDogs, getInquiries } from '../../services/customer';
 import { fetchServices } from '../../services/content';
-import { formatDateTime, formatPrice } from '../../utils/format';
+import { upcomingAppointments } from '../../utils/appointments';
+import { formatDateTime, formatPrice, parseWpDate } from '../../utils/format';
 
 const BADGE = { neu: 'text-bg-primary', bestaetigt: 'text-bg-success', abgelehnt: 'text-bg-danger', erledigt: 'text-bg-secondary', storniert: 'text-bg-light border' };
 
 export default function Inquiries() {
   const [version, setVersion] = useState(0);
   const [actionError, setActionError] = useState('');
+  const [now] = useState(() => new Date());
   const { data, error, loading } = useAsync(async () => {
     const [inquiries, dogs, services] = await Promise.all([getInquiries(), getDogs(), fetchServices()]);
     return { inquiries, dogs: Object.fromEntries(dogs.map((d) => [d.id, d.name])), services: Object.fromEntries(services.map((s) => [s.id, s.title])) };
   }, [version]);
 
-  const cancel = async (id) => {
-    if (!window.confirm(de.inquiries.cancelConfirm)) return;
+  const cancel = async (q) => {
+    const fee = q.cancelFeeNowCents || 0;
+    if (!window.confirm(fee > 0 ? de.inquiries.cancelConfirmFee(formatPrice(fee)) : de.inquiries.cancelConfirm)) return;
     setActionError('');
     try {
-      await cancelInquiry(id);
+      await cancelInquiry(q.id, fee);
       setVersion((v) => v + 1);
     } catch (err) {
       setActionError(err.message);
@@ -42,6 +45,19 @@ export default function Inquiries() {
           <p>{de.inquiries.empty}</p>
         </div>
       )}
+      {data && upcomingAppointments(data.inquiries, now).length > 0 && (
+        <section className="mb-4" aria-labelledby="upcoming-title">
+          <h2 className="h5" id="upcoming-title">{de.inquiries.upcomingTitle}</h2>
+          <ul className="list-group">
+            {upcomingAppointments(data.inquiries, now).map((q) => (
+              <li className="list-group-item" key={q.id}>
+                <strong>{formatDateTime(q.startAt)}</strong> · {data.services[q.serviceId] || q.serviceKey} – {data.dogs[q.dogId] || ''}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {data && data.inquiries.length > 0 && <h2 className="h5">{de.inquiries.allTitle}</h2>}
       {data?.inquiries.map((q) => (
         <div className="card mb-2" key={q.id}>
           <div className="card-body">
@@ -57,8 +73,14 @@ export default function Inquiries() {
               {q.priceCentsSnapshot > 0 ? ` · ${formatPrice(q.priceCentsSnapshot)}` : ''}
             </p>
             {q.message && <p className="mb-2 small text-muted">{q.message}</p>}
-            {(q.status === 'neu' || q.status === 'bestaetigt') && (
-              <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => cancel(q.id)}>
+            {q.status === 'storniert' && q.cancellationFeeCents > 0 && <p className="mb-1 small fw-semibold">{de.inquiries.feeCharged(formatPrice(q.cancellationFeeCents))}</p>}
+            {q.status === 'bestaetigt' && ((parseWpDate(q.startAt) ?? 0) > now ? (
+              <p className="mb-2 small text-muted">{q.cancelFeeNowCents > 0 ? de.inquiries.lateCancelNote(formatPrice(q.cancelFeeNowCents)) : de.inquiries.freeCancelNote}</p>
+            ) : (
+              <p className="mb-2 small text-muted">{de.inquiries.startedNote}</p>
+            ))}
+            {(q.status === 'neu' || (q.status === 'bestaetigt' && (parseWpDate(q.startAt) ?? 0) > now)) && (
+              <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => cancel(q)}>
                 {de.inquiries.cancel}
               </button>
             )}

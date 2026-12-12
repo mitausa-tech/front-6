@@ -12,6 +12,9 @@ const DOGSITTER_MAX_DOGS         = 10;  // PRAVILO: najviše pasa po kupcu
 const DOGSITTER_MAX_OPEN_INQUIRY = 10;  // PRAVILO: najviše otvorenih (neu) upita po kupcu
 const DOGSITTER_MAX_RANGE_DAYS   = 60;  // PRAVILO: najdulji upit u danima
 const DOGSITTER_MAX_TEXT         = 2000;
+const DOGSITTER_FREE_CANCEL_HOURS = 24;     // PRAVILO (odlučeno 10.12.2026.): potvrđeni termin kupac može otkazati besplatno najkasnije 24 h prije početka
+const DOGSITTER_LATE_CANCEL_PERCENT = 50;   // PRAVILO (odlučeno 10.12.2026.): kasnije otkazivanje = 50 % cijene
+const DOGSITTER_MAX_INQUIRIES_PER_DAY = 20; // PRAVILO: najviše novih upita po kupcu u 24 sata (svaki šalje e-mail vlasnici)
 
 function dogsitter_customer_permission() {
 	if ( ! is_user_logged_in() ) {
@@ -36,7 +39,7 @@ function dogsitter_dog_out( $post ) {
 	$size = wp_get_object_terms( $post->ID, 'dog_size', array( 'fields' => 'slugs' ) );
 	return array(
 		'id'                   => $post->ID,
-		'name'                 => $post->post_title,
+		'name'                 => dogsitter_plain( $post->post_title ),
 		'birth_year'           => ( $v = get_field( 'birth_year', $post->ID ) ) ? (int) $v : null,
 		'breed'                => (string) get_field( 'breed', $post->ID ),
 		'sex'                  => (string) get_field( 'sex', $post->ID ),
@@ -50,9 +53,31 @@ function dogsitter_dog_out( $post ) {
 	);
 }
 
+/** Podaci psa koje unosi kupac, kako su spremljeni (za usporedbu prije i poslije spremanja). */
+function dogsitter_dog_customer_data( $post_id ) {
+	$data = dogsitter_dog_out( get_post( $post_id ) );
+	unset( $data['id'], $data['meet_and_greet_done'], $data['compatible_with_meda'] );
+	// Drukčiji prijelomi redaka, rubni razmaci ili HTML entiteti (npr. nakon izmjene u wp-adminu) nisu izmjena.
+	return array_map( function ( $v ) {
+		return is_string( $v ) ? trim( str_replace( "\r\n", "\n", dogsitter_plain( $v ) ) ) : $v;
+	}, $data );
+}
+
+/**
+ * Upoznavanje vrijedi samo za podatke koje je vlasnica vidjela, pa ga svaka izmjena kupca poništava.
+ * Ocjena „no“ ostaje: ona nije odobrenje.
+ */
+function dogsitter_reset_approval( $post_id ) {
+	update_field( 'field_meet_and_greet_done', 0, $post_id );
+	if ( 'yes' === get_field( 'compatible_with_meda', $post_id ) ) {
+		update_field( 'field_compatible_with_meda', 'pending', $post_id );
+	}
+}
+
 /**
  * Provjerava i sprema polja psa koja kupac smije mijenjati. Polja „samo owner“
  * (meet_and_greet_done, compatible_with_meda, owner_notes) se ignoriraju.
+ * Prvo se provjere sva polja, pa se tek onda sprema (odbijen zahtjev ne mijenja ništa).
  * Vraća WP_Error ili true.
  */
 function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
@@ -64,20 +89,29 @@ function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
 		return array_key_exists( $k, $p );
 	};
 	$fields = array();
+	$name   = null;
+	$size   = null;
 
 	if ( $has( 'name' ) || $is_new ) {
 		$name = sanitize_text_field( (string) ( $p['name'] ?? '' ) );
 		if ( '' === $name || mb_strlen( $name ) > 60 ) {
 			return dogsitter_error( 'invalid_name', 'Bitte geben Sie einen Namen an (max. 60 Zeichen).', 400 );
 		}
-		wp_update_post( array( 'ID' => $post_id, 'post_title' => $name ) );
 	}
-	if ( $has( 'birth_year' ) && '' !== $p['birth_year'] && null !== $p['birth_year'] ) {
-		$y = (int) $p['birth_year'];
-		if ( $y < 1990 || $y > (int) gmdate( 'Y' ) ) {
-			return dogsitter_error( 'invalid_birth_year', 'Ungültiges Geburtsjahr.', 400 );
+	// Prazna vrijednost briše neobavezno polje (godina, cijepljenje, veličina); izostavljeno polje ostaje kako jest.
+	$is_empty = function ( $k ) use ( $p ) {
+		return '' === $p[ $k ] || null === $p[ $k ];
+	};
+	if ( $has( 'birth_year' ) ) {
+		if ( $is_empty( 'birth_year' ) ) {
+			$fields['field_birth_year'] = '';
+		} else {
+			$y = (int) $p['birth_year'];
+			if ( $y < 1990 || $y > (int) gmdate( 'Y' ) ) {
+				return dogsitter_error( 'invalid_birth_year', 'Ungültiges Geburtsjahr.', 400 );
+			}
+			$fields['field_birth_year'] = $y;
 		}
-		$fields['field_birth_year'] = $y;
 	}
 	if ( $has( 'breed' ) ) {
 		$fields['field_breed'] = mb_substr( sanitize_text_field( (string) $p['breed'] ), 0, 80 );
@@ -91,12 +125,16 @@ function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
 	if ( $has( 'neutered' ) ) {
 		$fields['field_neutered'] = filter_var( $p['neutered'], FILTER_VALIDATE_BOOLEAN ) ? 1 : 0;
 	}
-	if ( $has( 'vaccinated_until' ) && '' !== $p['vaccinated_until'] && null !== $p['vaccinated_until'] ) {
-		$d = DateTimeImmutable::createFromFormat( '!Y-m-d', (string) $p['vaccinated_until'] );
-		if ( ! $d || $d->format( 'Y-m-d' ) !== $p['vaccinated_until'] ) {
-			return dogsitter_error( 'invalid_date', 'Ungültiges Datum (JJJJ-MM-TT).', 400 );
+	if ( $has( 'vaccinated_until' ) ) {
+		if ( $is_empty( 'vaccinated_until' ) ) {
+			$fields['field_vaccinated_until'] = '';
+		} else {
+			$d = DateTimeImmutable::createFromFormat( '!Y-m-d', (string) $p['vaccinated_until'] );
+			if ( ! $d || $d->format( 'Y-m-d' ) !== $p['vaccinated_until'] ) {
+				return dogsitter_error( 'invalid_date', 'Ungültiges Datum (JJJJ-MM-TT).', 400 );
+			}
+			$fields['field_vaccinated_until'] = $d->format( 'Ymd' ); // ACF sprema datum kao Ymd
 		}
-		$fields['field_vaccinated_until'] = $d->format( 'Ymd' ); // ACF sprema datum kao Ymd
 	}
 	foreach ( array( 'health_notes', 'behavior_notes' ) as $k ) {
 		if ( $has( $k ) ) {
@@ -107,14 +145,28 @@ function dogsitter_save_dog( $post_id, WP_REST_Request $req, $is_new ) {
 			$fields[ 'field_' . $k ] = $t;
 		}
 	}
-	if ( $has( 'size' ) && '' !== $p['size'] ) {
-		if ( ! in_array( $p['size'], array( 'klein', 'mittel', 'gross' ), true ) ) {
+	if ( $has( 'size' ) ) {
+		if ( $is_empty( 'size' ) ) {
+			$size = ''; // briše veličinu
+		} elseif ( ! in_array( $p['size'], array( 'klein', 'mittel', 'gross' ), true ) ) {
 			return dogsitter_error( 'invalid_size', 'Ungültige Größe.', 400 );
+		} else {
+			$size = $p['size'];
 		}
-		wp_set_object_terms( $post_id, $p['size'], 'dog_size' );
+	}
+
+	$before = $is_new ? null : dogsitter_dog_customer_data( $post_id );
+	if ( null !== $name ) {
+		wp_update_post( array( 'ID' => $post_id, 'post_title' => $name ) );
+	}
+	if ( null !== $size ) {
+		wp_set_object_terms( $post_id, '' === $size ? array() : $size, 'dog_size' );
 	}
 	foreach ( $fields as $key => $value ) {
 		update_field( $key, $value, $post_id );
+	}
+	if ( ! $is_new && dogsitter_dog_customer_data( $post_id ) !== $before ) {
+		dogsitter_reset_approval( $post_id );
 	}
 	return true;
 }
@@ -162,6 +214,42 @@ function dogsitter_days( $from, $to ) {
 	return $days;
 }
 
+/**
+ * Procjena cijene upita u centima (ista pravila kao `src/utils/estimate.js`): sat = započeti sati; dan = kalendarski dani;
+ * noć = broj noći (najmanje 1); posjet = jedan po kalendarskom danu. 0 kad se ne može izračunati (npr. besplatno upoznavanje).
+ */
+function dogsitter_estimate_cents( $inquiry_id ) {
+	$price = (int) get_field( 'price_cents_snapshot', $inquiry_id );
+	$start = dogsitter_parse_dt( (string) get_field( 'start_at', $inquiry_id ) );
+	$end   = dogsitter_parse_dt( (string) get_field( 'end_at', $inquiry_id ) ) ?: $start;
+	$unit  = wp_get_object_terms( (int) get_field( 'service', $inquiry_id ), 'price_unit', array( 'fields' => 'slugs' ) );
+	if ( $price <= 0 || ! $start || ! $end || $end < $start || is_wp_error( $unit ) || ! $unit ) {
+		return 0;
+	}
+	$days = (int) $start->setTime( 0, 0 )->diff( $end->setTime( 0, 0 ) )->days + 1;
+	switch ( $unit[0] ) {
+		case 'stunde':
+			return max( 1, (int) ceil( ( $end->getTimestamp() - $start->getTimestamp() ) / HOUR_IN_SECONDS ) ) * $price;
+		case 'tag':
+		case 'besuch':
+			return $days * $price;
+		case 'nacht':
+			return max( 1, $days - 1 ) * $price;
+		default:
+			return 0;
+	}
+}
+
+/** Naknada (u centima) da se potvrđeni termin otkaže sada: 50 % procjene cijene ako početak za manje od 24 h, inače 0. */
+function dogsitter_cancel_fee_now_cents( $inquiry_id ) {
+	$start = dogsitter_parse_dt( (string) get_field( 'start_at', $inquiry_id ) );
+	if ( ! $start ) {
+		return 0;
+	}
+	$limit = new DateTimeImmutable( '+' . DOGSITTER_FREE_CANCEL_HOURS . ' hours', wp_timezone() );
+	return $start < $limit ? (int) round( dogsitter_estimate_cents( $inquiry_id ) * DOGSITTER_LATE_CANCEL_PERCENT / 100 ) : 0;
+}
+
 function dogsitter_inquiry_out( $post ) {
 	$st = wp_get_object_terms( $post->ID, 'inquiry_status', array( 'fields' => 'slugs' ) );
 	return array(
@@ -174,6 +262,9 @@ function dogsitter_inquiry_out( $post ) {
 		'message'              => (string) get_field( 'message', $post->ID ),
 		'status'               => is_wp_error( $st ) || ! $st ? '' : $st[0],
 		'price_cents_snapshot' => (int) get_field( 'price_cents_snapshot', $post->ID ),
+		// Naknada koju kupac plaća ako sada otkaže potvrđeni termin (samo dok je potvrđen i nije počeo) i naknada već zabilježena pri otkazivanju.
+		'cancel_fee_now_cents' => ( ! is_wp_error( $st ) && $st && 'bestaetigt' === $st[0] ) ? dogsitter_cancel_fee_now_cents( $post->ID ) : 0,
+		'cancellation_fee_cents' => (int) get_field( 'cancellation_fee_cents', $post->ID ),
 		'created_at'           => get_post_time( 'Y-m-d H:i:s', false, $post ),
 	);
 }
@@ -250,7 +341,25 @@ add_action( 'rest_api_init', function () {
 			if ( is_wp_error( $st ) || ! $st || ! in_array( $st[0], array( 'neu', 'bestaetigt' ), true ) ) {
 				return dogsitter_error( 'not_cancellable', 'Diese Anfrage kann nicht storniert werden.', 409 );
 			}
+			// PRAVILO: potvrđeni termin koji je već počeo više se ne može otkazati (otvoreni upit može, da ne ostane među „otvorenima“).
+			if ( 'bestaetigt' === $st[0] ) {
+				$start = dogsitter_parse_dt( (string) get_field( 'start_at', $post->ID ) );
+				if ( $start && $start <= new DateTimeImmutable( 'now', wp_timezone() ) ) {
+					return dogsitter_error( 'appointment_past', 'Dieser Termin hat bereits begonnen und kann nicht mehr storniert werden.', 409 );
+				}
+			}
+			// PRAVILO: potvrđeni termin otkazan za manje od 24 h unaprijed ima naknadu od 50 % (vlasnica je može izmijeniti).
+			$fee = 'bestaetigt' === $st[0] ? dogsitter_cancel_fee_now_cents( $post->ID ) : 0;
+			// Sučelje šalje iznos koji je kupac vidio; ako je u međuvremenu prešla granica od 24 h, naknada se ne naplaćuje bez novog pristanka.
+			$expected = $req->get_param( 'expected_fee_cents' );
+			if ( null !== $expected && $fee > (int) $expected ) {
+				return dogsitter_error( 'cancel_fee_changed', 'Die Stornogebühr hat sich geändert.', 409 );
+			}
+			if ( $fee > 0 ) {
+				update_field( 'field_cancellation_fee_cents', $fee, $post->ID );
+			}
 			wp_set_object_terms( $post->ID, 'storniert', 'inquiry_status' );
+			do_action( 'dogsitter_inquiry_cancelled', $post->ID, $st[0], $fee );
 			return dogsitter_inquiry_out( get_post( $post->ID ) );
 		},
 	) );
@@ -354,6 +463,12 @@ function dogsitter_create_inquiry( WP_REST_Request $req ) {
 		'tax_query' => array( array( 'taxonomy' => 'inquiry_status', 'field' => 'slug', 'terms' => 'neu' ) ) ) );
 	if ( count( $open ) >= DOGSITTER_MAX_OPEN_INQUIRY ) { // PRAVILO
 		return dogsitter_error( 'too_many_open_inquiries', 'Zu viele offene Anfragen.', 409 );
+	}
+	// PRAVILO: ograničenje u 24 sata (računaju se i otkazani upiti, pa ograničava i slanje i otkazivanje).
+	$recent = get_posts( array( 'post_type' => 'inquiry', 'post_status' => array( 'private', 'trash' ), 'author' => $user->ID, 'numberposts' => DOGSITTER_MAX_INQUIRIES_PER_DAY, 'fields' => 'ids',
+		'date_query' => array( array( 'column' => 'post_date_gmt', 'after' => '24 hours ago' ) ) ) );
+	if ( count( $recent ) >= DOGSITTER_MAX_INQUIRIES_PER_DAY ) {
+		return dogsitter_error( 'too_many_inquiries', 'Zu viele Anfragen in kurzer Zeit. Bitte versuchen Sie es morgen erneut.', 429 );
 	}
 
 	// 6. spremi: private, status neu, cijena u trenutku upita

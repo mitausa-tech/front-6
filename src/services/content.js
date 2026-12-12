@@ -1,5 +1,5 @@
-import { htmlToText } from '../utils/text';
-import { WP_V2_URL } from './wordpress';
+import { htmlToBlocks, htmlToText } from '../utils/text';
+import { WP_CUSTOM_URL, WP_V2_URL } from './wordpress';
 import { wpRequest } from './api';
 import { FALLBACK_SERVICES, FALLBACK_UNITS } from './servicesFallback';
 
@@ -13,6 +13,7 @@ export async function fetchServices() {
       title: htmlToText(s.title.rendered),
       priceCents: s.acf.priceCents,
       unitNote: s.acf.unitNote || '',
+      description: htmlToBlocks(s.content?.rendered),
       requiresMeetAndGreet: Boolean(s.acf.requiresMeetAndGreet),
       sortOrder: s.acf.sortOrder,
       isActive: s.acf.isActive !== false,
@@ -22,42 +23,21 @@ export async function fetchServices() {
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
-const CACHE_KEY = 'dogsitter.publicServices';
-
-/**
- * Usluge za javnu stranicu: { services, units, stale }.
- * Uspjeh se sprema u localStorage; ako WordPress nije dostupan, vraća se zadnja spremljena kopija,
- * a ako je nema, ugrađeni rezervni popis. `stale: true` znači da podaci mogu biti zastarjeli.
- */
-export async function fetchPublicServices() {
-  try {
-    const [services, units] = await Promise.all([fetchServices(), fetchPriceUnits()]);
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify({ services, units }));
-    } catch {
-      /* localStorage pun ili nedostupan: nije kritično */
-    }
-    return { services, units, stale: false };
-  } catch {
-    try {
-      const cached = JSON.parse(localStorage.getItem(CACHE_KEY));
-      if (Array.isArray(cached?.services) && cached.services.length && cached.units) return { ...cached, stale: true };
-    } catch {
-      /* oštećena kopija: koristi se rezervni popis */
-    }
-    return { services: FALLBACK_SERVICES, units: FALLBACK_UNITS, stale: true };
-  }
-}
-
-/** Jedinice cijene (Stunde, Tag …) kao mapa id -> naziv. */
+/** Jedinice cijene (Stunde, Tag …) kao mapa id -> { name, slug }. */
 export async function fetchPriceUnits() {
   const items = await wpRequest(`${WP_V2_URL}/price_unit?per_page=50`, { auth: false });
-  return Object.fromEntries(items.map((u) => [u.id, htmlToText(u.name)]));
+  return Object.fromEntries(items.map((u) => [u.id, { name: htmlToText(u.name), slug: u.slug }]));
 }
 
-/** Stranica po slugu: { title, text, acf } ili null. Sadržaj ide kao običan tekst. */
+/** Stranica po slugu: { title, blocks, acf } ili null. Sadržaj ide kao blokovi običnog teksta (vidi `htmlToBlocks`). */
 export async function fetchPage(slug) {
   const items = await wpRequest(`${WP_V2_URL}/pages?slug=${encodeURIComponent(slug)}`, { auth: false });
   const p = items[0];
-  return p ? { title: htmlToText(p.title.rendered), text: htmlToText(p.content.rendered), acf: p.acf || {} } : null;
+  return p ? { title: htmlToText(p.title.rendered), blocks: htmlToBlocks(p.content.rendered), acf: p.acf || {} } : null;
+}
+
+/** Slobodni i zauzeti dani u rasponu ('YYYY-MM-DD'): { daysOff: [...], booked: [...] }. Javno, bez osobnih podataka. */
+export async function fetchAvailability(from, to) {
+  const data = await wpRequest(`${WP_CUSTOM_URL}/availability?from=${from}&to=${to}`, { auth: false });
+  return { daysOff: data.daysOff || [], booked: data.booked || [] };
 }

@@ -3,6 +3,7 @@ import Picture from '../../components/Picture';
 import { useAsync } from '../../hooks/useAsync';
 import { de } from '../../i18n/de-AT';
 import { createDog, getDogs, updateDog } from '../../services/customer';
+import { dogAgeLabel } from '../../utils/dog';
 import { formatDate } from '../../utils/format';
 
 const EMPTY = { name: '', breed: '', birthYear: '', sex: 'female', neutered: false, size: '', vaccinatedUntil: '', healthNotes: '', behaviorNotes: '' };
@@ -31,6 +32,9 @@ function DogForm({ initial, onSaved, onCancel }) {
 
   return (
     <form onSubmit={submit} className="card card-body mb-3">
+      {(initial?.meetAndGreetDone || initial?.compatibleWithMeda === 'yes') && (
+        <div className="alert alert-warning">{de.dogs.reapproval}</div>
+      )}
       <div className="row g-3">
         <div className="col-md-6">
           <label className="form-label" htmlFor="d-name">{de.dogs.name}</label>
@@ -106,7 +110,8 @@ export default function Dogs() {
       <h1>{de.dogs.title}</h1>
       {loading && <p className="text-muted">{de.common.loading}</p>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
-      {editing && <DogForm initial={editing === 'new' ? null : editing} onSaved={done} onCancel={() => setEditing(null)} />}
+      {/* `key`: svaki pas dobiva svoj obrazac, inače bi stanje obrasca prešlo na drugog psa. */}
+      {editing && <DogForm key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? null : editing} onSaved={done} onCancel={() => setEditing(null)} />}
       {dogs && dogs.length === 0 && !editing && (
         <div className="empty-state">
           <Picture slot="empty-dogs" />
@@ -119,14 +124,16 @@ export default function Dogs() {
             <div>
               <h2 className="h5 mb-1">{d.name}</h2>
               <p className="mb-1 text-muted small">
-                {[d.breed, d.birthYear, d.sex === 'male' ? de.dogs.male : de.dogs.female, d.size && de.dogs.sizes[d.size]].filter(Boolean).join(' · ')}
+                {[d.breed, dogAgeLabel(d.birthYear), d.sex === 'male' ? de.dogs.male : de.dogs.female, d.size && de.dogs.sizes[d.size]].filter(Boolean).join(' · ')}
                 {d.vaccinatedUntil ? ` · ${de.dogs.vaccinatedUntil} ${formatDate(d.vaccinatedUntil)}` : ''}
               </p>
               <span className={`badge ${d.compatibleWithMeda === 'yes' ? 'text-bg-success' : d.compatibleWithMeda === 'no' ? 'text-bg-danger' : 'text-bg-secondary'}`}>
                 {de.dogs.compat[d.compatibleWithMeda] || de.dogs.compat.pending}
               </span>
             </div>
-            <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setEditing(d)}>{de.dogs.edit}</button>
+            {!editing && (
+              <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setEditing(d)}>{de.dogs.edit}</button>
+            )}
           </div>
         </div>
       ))}

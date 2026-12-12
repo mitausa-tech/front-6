@@ -1,6 +1,6 @@
 # Objava: produkcija i pravna pitanja
 
-Hosting i domena **još nisu odabrani** (otvorena odluka, [KORACI](KORACI.md#otvorene-odluke)). Dio A je popis što treba biti istina
+Hosting i domena **još nisu odabrani** (otvorena odluka, [KORACI](KORACI.md#otvorene-odluke)); objavu (go-live) provodi vlasnik projekta ručno, prema ovoj listi. Dio A je popis što treba biti istina
 prije objave, bez vezanja uz konkretnog davatelja. Dio B su pitanja za odvjetnika i poreznog savjetnika.
 
 - [A. Produkcija: kontrolna lista](#a-produkcija-kontrolna-lista)
@@ -32,14 +32,14 @@ prije objave, bez vezanja uz konkretnog davatelja. Dio B su pitanja za odvjetnik
 ## WordPress na produkciji
 
 - [ ] `WP_ENVIRONMENT_TYPE` nije `local`, `WP_DEBUG` isključen, `WORDPRESS_DEBUG` ne postavljati.
-- [ ] Pravi SMTP/transakcijski e-mail (npr. WP Mail SMTP ili Resend SMTP) **za e-mailove koje šalje WordPress** (potvrda adrese, nova lozinka, promjene statusa). `dogsitter_send_mail` koristi `wp_mail`, bez toga e-mailovi ne stižu.
+- [ ] E-mail **za poruke koje šalje WordPress** (potvrda adrese, nova lozinka, promjene statusa): odlučeno 10.12.2026. da za sada dovoljan je `wp_mail()` preko sendmaila poslužitelja (bez SMTP dodatka). `dogsitter_send_mail` koristi `wp_mail`. **Prije objave probati:** registracija s vanjskom adresom (Gmail i sl.), stiže li poruka i nije li u spamu; domena treba SPF (po mogućnosti DKIM) zapis. Bez potvrde adrese kupac ne može slati upite. Ako poruke ne stižu, tek tada SMTP dodatak.
 - [ ] Admin lozinka jaka i jedinstvena, korisničko ime različito od `admin`; po mogućnosti 2FA.
 - [ ] `DISALLOW_FILE_EDIT` uključen u `wp-config.php`; automatski sigurnosni update-i uključeni.
 - [ ] `wp-admin` i `wp-login.php` samo preko HTTPS-a (`FORCE_SSL_ADMIN`); razmotriti ograničenje po IP-u.
 - [ ] Sigurnosne kopije baze i `wp-content` (uploads, plugini) s probnim vraćanjem.
 - [ ] Seed (`wordpress/seed/seed.php`) pokrenut; `meda_birth_year` potvrđena; cijene provjerene.
 - [ ] Impressum / Datenschutz / AGB uneseni (nakon pravnog pregleda), napomena „wird noch ergänzt“ nestala.
-- [ ] XML-RPC isključen (već u pluginu), `/wp-json/wp/v2/users` zaključan (već u pluginu, testirano).
+- [ ] XML-RPC isključen (već u pluginu: `403`, testirano), `/wp-json/wp/v2/users` zaključan (već u pluginu, testirano).
 
 ## Provedeno u kodu (testirano lokalno)
 
@@ -53,7 +53,7 @@ prije objave, bez vezanja uz konkretnog davatelja. Dio B su pitanja za odvjetnik
 
 1. `npm run build` s produkcijskim `VITE_WORDPRESS_URL`; u `build/` **ne smije** biti `RESEND_API_KEY`, `JWT_AUTH_SECRET_KEY` ni admin lozinke:
    ```powershell
-   Select-String -Path build\static\js\*.js -Pattern "<STVARNA_VRIJEDNOST>" -SimpleMatch
+   Select-String -Path build\assets\*.js -Pattern "<STVARNA_VRIJEDNOST>" -SimpleMatch
    ```
    (stvarna vrijednost iz `.env`; očekivano: nema pogodaka)
 2. `curl -I https://<domena>/leistungen` pokazuje CSP, HSTS i ostala zaglavlja; `curl -I -H "Origin: https://evil.example" https://api.<domena>.at/wp-json/dogsitter/v1/availability?from=2027-01-01&to=2027-01-02` **ne** vraća `Access-Control-Allow-Origin`.
@@ -83,7 +83,7 @@ prije objave, bez vezanja uz konkretnog davatelja. Dio B su pitanja za odvjetnik
 ## 1. Što aplikacija radi (činjenice za savjetnika)
 
 - Privatna osoba nudi plaćeno čuvanje pasa (šetnja, dnevna skrb, noćenje, posjet kod kupca, pratnja veterinaru) **bez obrta i bez UID-broja** (odluka 1.12.2026., PLAN 2.3). Cijene se prikazuju bez napomene o PDV-u.
-- Kupci se registriraju (ime, e-mail, lozinka) i unose podatke o psu (ime, pasmina, godina rođenja, spol, kastracija, veličina, cijepljenje, zdravstvene napomene, napomene o ponašanju) te šalju upite s datumima i porukom.
+- Kupci se registriraju (ime, e-mail, telefon, lozinka) i unose podatke o psu (ime, pasmina, godina rođenja, spol, kastracija, veličina, cijepljenje, zdravstvene napomene, napomene o ponašanju) te šalju upite s datumima i porukom.
 - Vlasnica interno bilježi: je li upoznavanje obavljeno, slaže li se pas s Medom, privatne napomene (kupac ih ne vidi).
 - Obavijesti e-mailom (potvrda adrese, nova lozinka, promjena statusa upita, novi upit). Kontakt obrazac šalje poruke preko **Resenda** (izvršitelj obrade).
 - Prijava: JWT token u `localStorage` preglednika (valjan 7 dana). Nema kolačića za praćenje, nema analitike, nema vanjskih fontova ni skripti (CSP to provodi).
@@ -94,10 +94,10 @@ prije objave, bez vezanja uz konkretnog davatelja. Dio B su pitanja za odvjetnik
 
 1. **Dopuštenost bez obrta:** smije li se plaćeno čuvanje pasa nuditi privatno (Gewerbeordnung: „Gewerbsmäßigkeit“ = samostalno, u namjeri ostvarivanja dobiti, ponavljano)? Gdje je granica, i treba li ograničiti opseg (broj kupaca, godišnji prihod)?
 2. **Impressum:** je li obavezan (ECG § 5, Mediengesetz § 25) za privatnu osobu bez obrta, i što točno mora sadržavati (ime, adresa, kontakt e-mail)? Smije li se navesti privatna adresa?
-3. **Datenschutz (DSGVO / DSG):** pravna osnova (ugovor, privola), svrha, rokovi čuvanja, prava ispitanika. Što s podacima o psu (nisu osobni podaci sami po sebi, ali jesu uz vlasnika)? Treba li evidencija aktivnosti obrade?
+3. **Datenschutz (DSGVO / DSG):** (obrađuju se i ime, e-mail i telefonski broj kupca; telefon služi samo vlasnici za rasprave o upitu) pravna osnova (ugovor, privola), svrha, rokovi čuvanja, prava ispitanika. Što s podacima o psu (nisu osobni podaci sami po sebi, ali jesu uz vlasnika)? Treba li evidencija aktivnosti obrade?
 4. **Izvršitelji obrade:** Resend (SAD; standardne ugovorne klauzule / DPA?), hosting za WordPress i Node.js, davatelj e-pošte. Treba li ugovor o obradi s hostingom?
 5. **Token u `localStorage`:** je li „strogo nužan“ pa ne treba banner za kolačiće/privolu (TKG 2021 § 165)? Vrijedi li to i za budući Resend (nema kolačića)?
-6. **AGB:** što mora sadržavati (otkaz, odgovornost za štetu i bolest psa, cijepljenje, osiguranje, Kennenlernen kao uvjet, otkazni rokovi, zaštita potrošača: pravo na odustanak od ugovora na daljinu, FAGG)?
+6. **AGB:** što mora sadržavati (otkaz **i Stornogebühr: besplatno do 24 sata prije termina, kasnije 50 % cijene** (odlučeno 10.12.2026.), odgovornost za štetu i bolest psa, cijepljenje, osiguranje, Kennenlernen kao uvjet, otkazni rokovi, zaštita potrošača: pravo na odustanak od ugovora na daljinu, FAGG)?
 7. **Odgovornost i osiguranje:** treba li privatno osiguranje odgovornosti (Haftpflicht) za rad s tuđim psima; pokriva li kućno osiguranje plaćenu uslugu?
 8. **Rok čuvanja:** koliko dugo čuvati upite, račune i podatke kupca, i kada obrisati (vidi 3.).
 

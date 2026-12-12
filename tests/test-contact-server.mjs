@@ -75,4 +75,4 @@ check('bez konfiguracije -> 503', r.status === 503 && (await r.json()).code === 
 s2.kill();
 
 console.log(`=== FAZA 8: neuspjeha ${fails} ===`);
-fake.close(); process.exit(0);
+fake.close(); process.exit(fails ? 1 : 0);

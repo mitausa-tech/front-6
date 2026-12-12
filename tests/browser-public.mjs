@@ -1,55 +1,87 @@
-import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+// Faza 7.1: javne stranice (cijene, opisi, pravne stranice, priča, fokus tipkovnice). Treba dev server (npm run web) na :3000.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { api, euro, launch, ownerToken, ROOT } from './lib/browser.mjs';
 
-const EDGE = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const APP = 'http://localhost:3000';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let fails = 0;
-const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`); };
+const b = await launch({ port: 9223 });
+const { check, evalJs, go, send, setVal, submitForm, text, waitForText, tabTo } = b;
+const stripTags = (html) => html.replace(/<[^>]+>/g, '').replace(/&#8217;|&#8211;|&#038;|&amp;/g, '').trim();
 
-const profile = mkdtempSync(join(tmpdir(), 'edge-test-'));
-const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=9223', `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
-let targets;
-for (let i = 0; i < 40; i++) {
-  try { targets = await (await fetch('http://127.0.0.1:9223/json')).json(); if (targets.find((t) => t.type === 'page')) break; } catch { /* Edge još nije spreman: ponovi */ }
-  await sleep(500);
-}
-const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
-await new Promise((r) => (ws.onopen = r));
-let id = 0; const pending = new Map();
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } };
-const send = (method, params = {}) => new Promise((res) => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
-const evalJs = async (expr) => (await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
-const go = async (path) => { await send('Page.navigate', { url: APP + path }); await sleep(2500); };
-const setInput = (idv, value) => evalJs(`(() => { const el = document.getElementById('${idv}'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-const submit = () => evalJs(`document.querySelector('form button').click()`);
+const services = await api('GET', '/wp/v2/service?per_page=50');
+const price = (key) => services.find((s) => s.acf.service_key === key).acf.price_cents;
 
-await send('Page.enable'); await send('Runtime.enable');
-
-
-const text = () => evalJs('document.body.innerText');
-await go('/leistungen'); await sleep(1500);
+await go('/leistungen');
 let t = await text();
-check('Leistungen: cijena "€ 18,00"', /€\s18,00/.test(t));
-check('Leistungen: sve cijene', /€\s35,00/.test(t) && /€\s45,00/.test(t) && /€\s20,00/.test(t) && /€\s30,00/.test(t));
+check('Leistungen: cijena Gassi iz WordPressa', new RegExp(`€\\s${euro(price('WALK'))}`).test(t));
+check('Leistungen: sve cijene iz WordPressa', ['DAY_CARE', 'OVERNIGHT', 'HOME_VISIT', 'VET_VISIT'].every((k) => new RegExp(`€\\s${euro(price(k))}`).test(t)));
 check('Leistungen: Kennenlernen kostenlos (ne € 0,00)', /kostenlos/.test(t) && !/€\s0,00/.test(t));
-check('Leistungen: ampersand dekodiran', /Kennenlernen & Verträglichkeitscheck/.test(t), '');
-check('Leistungen: 0,50 po km i bez PDV-a', /€ 0,50/.test(t.replace(/00a0/g,' ')) && !/MwSt|USt|Umsatzsteuer/i.test(t));
+check('Leistungen: ampersand dekodiran', /Kennenlernen & Verträglichkeitscheck/.test(t));
+check('Leistungen: 0,50 po km i bez PDV-a', /€ 0,50/.test(t.replace(/00a0/g, ' ')) && !/MwSt|USt|Umsatzsteuer/i.test(t));
 check('Leistungen: redoslijed (Kennenlernen prvi)', t.indexOf('Kennenlernen') < t.indexOf('Gassi gehen') && t.indexOf('Gassi gehen') < t.indexOf('Tagesbetreuung'));
-await go('/'); await sleep(1500); t = await text();
+// opisi usluga dolaze iz sadržaja usluge u WordPressu (seed upisuje nacrte, vlasnica ih mijenja)
+const described = services.filter((s) => stripTags(s.content.rendered) && !/[&<]/.test(stripTags(s.content.rendered).split('\n')[0].slice(0, 25)));
+check('Leistungen: opis usluge iz WordPressa je prikazan', described.length > 0 && described.every((s) => t.includes(stripTags(s.content.rendered).split('\n')[0].slice(0, 25))), `${described.length} opisa`);
+
+await go('/');
+t = await text();
 const age = new Date().getFullYear() - 2019;
-check('Startseite: dob Mede iz godine rodenja (' + age + ')', t.includes(age + ' Jahre alt'));
+check(`Startseite: dob Mede iz godine rodenja (${age})`, t.includes(`${age} Jahre alt`));
 check('Startseite: Hinweis o upoznavanju', /Erst kennenlernen/.test(t));
-await go('/impressum'); await sleep(1200); t = await text();
-check('Impressum: napomena umjesto izmisljenog teksta', /noch ergänzt/.test(t));
-await go('/kontakt'); await sleep(1000);
+
+// ---- pravne stranice i priča: sadržaj iz WordPressa (stranica se privremeno mijenja i uvijek vraća)
+const token = await ownerToken();
+async function withPage(slug, html, fn) {
+  const [page] = await api('GET', `/wp/v2/pages?slug=${slug}&context=edit&status=publish,draft,private`, token);
+  mkdirSync(`${ROOT}/tests/.tmp`, { recursive: true });
+  writeFileSync(`${ROOT}/tests/.tmp/page-backup-${slug}.json`, JSON.stringify({ id: page.id, content: page.content.raw })); // za slučaj da test pukne usred toka
+  try {
+    await api('POST', `/wp/v2/pages/${page.id}`, token, { content: html });
+    await fn();
+  } finally {
+    await api('POST', `/wp/v2/pages/${page.id}`, token, { content: page.content.raw });
+  }
+}
+await withPage('impressum', '<p>Erste Zeile<br>Zweite Zeile</p><p>Zweiter Absatz</p><h2>Überschrift</h2><ul><li>Punkt A</li><li>Punkt B</li></ul>', async () => {
+  await go('/impressum');
+  const shape = await evalJs(`JSON.stringify({ p: [...document.querySelectorAll('p.pre-line')].map((p) => p.innerText), h: document.querySelector('h2')?.textContent, li: [...document.querySelectorAll('main ul li')].map((l) => l.textContent) })`);
+  const s = JSON.parse(shape);
+  check('pravna stranica: odlomci i prijelom retka (<br>) ostaju', s.p.length === 2 && s.p[0] === 'Erste Zeile\nZweite Zeile' && s.p[1] === 'Zweiter Absatz', shape);
+  check('pravna stranica: naslov i popis', s.h === 'Überschrift' && s.li.join(',') === 'Punkt A,Punkt B', shape);
+  check('pravna stranica: sadržaj je tekst, ne HTML u DOM-u', (await evalJs(`document.querySelectorAll('main br, main p br').length`)) === 0);
+});
+await withPage('startseite', '<p>Story-Absatz EINS</p><p>Story-Absatz ZWEI</p>', async () => {
+  await go('/');
+  const paras = await evalJs(`JSON.stringify([...document.querySelectorAll('.about p')].map((p) => p.textContent))`);
+  check('Startseite: priča iz WordPress stranice prikazana kao odlomci', /Story-Absatz EINS/.test(paras) && /Story-Absatz ZWEI/.test(paras), paras);
+});
+for (const slug of ['impressum', 'datenschutz', 'agb']) {
+  const [page] = await api('GET', `/wp/v2/pages?slug=${slug}`);
+  const content = stripTags(page.content.rendered);
+  await go(`/${slug}`);
+  t = await text();
+  check(`/${slug}: ${content ? 'sadržaj iz WordPressa' : 'napomena umjesto izmišljenog teksta'}`, content ? t.includes(content.slice(0, 20)) : /noch ergänzt/.test(t));
+}
+// WordPress nedostupan: poruka o grešci, a ne „wird noch ergänzt“
+await send('Network.enable');
+await send('Network.setBlockedURLs', { urls: ['http://localhost:8080/*'] });
+await go('/agb');
+t = await text();
+check('WordPress nedostupan: pravna stranica javlja grešku, ne „wird noch ergänzt“', /kann gerade nicht geladen werden/.test(t) && !/noch ergänzt/.test(t), t.slice(0, 120).replace(/\n/g, ' '));
+await send('Network.setBlockedURLs', { urls: [] });
+
+// ---- vidljiv fokus tipkovnice (PLAN 6.1)
+const ring = () => evalJs(`(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle + ' ' + s.outlineWidth; })()`);
+await go('/');
+check('fokus tipkovnice: poveznica-gumb na početnoj stigla Tabom', await tabTo('.hero a.btn'));
+check('fokus tipkovnice: .btn (poveznica) ima prsten od 3 px', (await ring()) === 'solid 3px', await ring());
+await go('/kontakt');
+check('fokus tipkovnice: gumb obrasca stigao Tabom', await tabTo('form button.btn'));
+check('fokus tipkovnice: gumb obrasca ima prsten od 3 px', (await ring()) === 'solid 3px', await ring());
+
+// ---- kontakt
+const input = (idv, value) => setVal(idv, value);
 check('Kontakt: obrazac prikazan', (await evalJs("document.querySelectorAll('form input, form textarea').length")) >= 3);
-await setInput('c-name','Test'); await setInput('c-email','t@example.com');
-await evalJs("(()=>{const el=document.getElementById('c-message');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,'Hallo');el.dispatchEvent(new Event('input',{bubbles:true}));})()");
-await submit(); await sleep(1500);
-check('Kontakt: bez servera (faza 8) prikazuje gresku, ne uspjeh', /nicht gesendet/.test(await text()));
-for (const p of ['/datenschutz','/agb']) { await go(p); check(p+' se ucitava', /noch ergänzt/.test(await text())); }
-console.log(`=== BROWSER 7.1: neuspjeha ${fails} ===`);
-ws.close(); edge.kill(); process.exit(0);
+await input('c-name', 'Test'); await input('c-email', 't@example.com'); await input('c-message', 'Hallo');
+await submitForm();
+check('Kontakt: bez servera (faza 8) prikazuje gresku, ne uspjeh', await waitForText(/nicht gesendet/, 15000));
+
+b.finish('BROWSER 7.1');
